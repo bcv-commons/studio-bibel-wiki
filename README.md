@@ -27,6 +27,12 @@ A Bible is listed when its catalog route is one the studio reads (helloAO, USJ o
 plain text). In the Bible panel the aligned Bibles come first; a Bible with no bcv-commons word alignment is marked,
 and then each verse is one line, without voices or moods.
 
+A song is an adaptation of its text, so the studio does not offer a Bible whose licence forbids derivatives (ND, under
+every licence it is offered under). A DBT Bible is offered only where its licence is stated as Creative Commons or the
+public domain, or for a book no Bible from another source has, or, as an exception, for a book it has aligned when no
+Bible from another source has that book aligned (`src/lib/catalog.js`). helloAO's catalog entries give only a link to
+their licence, so ND cannot be seen there yet.
+
 ### DBT and its key
 
 DBT needs an API key, which must not reach the browser. `netlify/functions/dbt.mjs` answers

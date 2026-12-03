@@ -216,7 +216,7 @@
 			<button class="lang" aria-labelledby="bible-label" aria-haspopup="dialog" disabled={!eds.length}
 				onclick={(e) => (ep = e.currentTarget.getBoundingClientRect())}>
 				{#if edition}{edition.name}{#if !edition.alignment}<span class="own">&nbsp;· no alignment</span>{/if}
-				{:else}{iso && !eds.length && !status ? 'No edition the studio can read yet' : 'Choose a Bible …'}{/if}
+				{:else}{iso && !eds.length && !status ? 'No Bible here whose licence allows songs' : 'Choose a Bible …'}{/if}
 			</button>
 		</div>
 		{/if}
