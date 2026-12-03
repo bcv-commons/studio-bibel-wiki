@@ -98,8 +98,19 @@ function sameTextND(entries, clusters) {
 	return out;
 }
 
-/** the licence as the song's notes give it: PKF's holder and licence, DBT's mark, or the link */
+const SPDX_NAME = { 'LicenseRef-PublicDomain': 'Public domain' };
+const spdxName = (id) => SPDX_NAME[id] || id.replace(/^LicenseRef-/, '');
+
+/** the licence as the song's notes give it. Where the catalog names it (license.spdx): the holder (PKF),
+ *  the licences that allow songs, and where it is stated (spdxSource, the catalog's own override with the
+ *  publisher's statement; else the source's link). Otherwise the source's own words: DBT's mark, or the
+ *  link. */
 function licenceLine(lic = {}) {
+	const ids = (lic.spdx || []).filter((id) => !ND(id));
+	if (ids.length) {
+		const where = lic.spdxSource || lic.licenseUrl;
+		return [lic.holder, ids.map(spdxName).join(' or ')].filter(Boolean).join(', ') + (where ? ` (${where})` : '');
+	}
 	if (lic.holder || lic.license) return [lic.holder, lic.license].filter(Boolean).join(', ');
 	return lic.licenseUrl || lic.type || lic.mark || '';
 }
