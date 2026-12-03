@@ -19,19 +19,20 @@ exception is a small function that adds the Digital Bible Platform key to a requ
 | What | From | When |
 |---|---|---|
 | Languages, Bibles, books, text routes | the [bibles catalog](https://github.com/bcv-commons/bibles), `cdn.bibel.wiki/catalog/` | when chosen |
-| The book's text | its catalog route: [helloAO](https://bible.helloao.org), USJ or Sofria on the CDN, or the [Digital Bible Platform](https://4.dbt.io) (DBT) one chapter at a time | when a chapter is chosen |
+| The book's text | its catalog route: [helloAO](https://bible.helloao.org), USJ or Sofria on the CDN (PKF collections as chapter files), or the [Digital Bible Platform](https://4.dbt.io) (DBT) one chapter at a time | when a chapter is chosen |
 | The word alignment, the lexeme index, the verse map | bcv-commons datasets on Hugging Face, at the revisions the release pins | then |
 | The song plans and the config | this site, `/data/` (from the bible-song-builder release) | then |
 
-A Bible is listed when its catalog route is one the studio reads (helloAO, USJ or Sofria on the CDN, DBT Sofria or
+A Bible is listed when its catalog route is one the studio reads (helloAO, USJ or Sofria on the CDN, PKF, DBT Sofria or
 plain text). In the Bible panel the aligned Bibles come first; a Bible with no bcv-commons word alignment is marked,
 and then each verse is one line, without voices or moods.
 
 A song is an adaptation of its text, so the studio does not offer a Bible whose licence forbids derivatives (ND, under
 every licence it is offered under). A DBT Bible is offered only where its licence is stated as Creative Commons or the
 public domain, or for a book no Bible from another source has, or, as an exception, for a book it has aligned when no
-Bible from another source has that book aligned (`src/lib/catalog.js`). helloAO's catalog entries give only a link to
-their licence, so ND cannot be seen there yet.
+Bible from another source has that book aligned (`src/lib/catalog.js`). The licence is the catalog's `license.spdx`;
+a DBT Bible that states none is taken as ND where the same text (by the catalog's `overlap.json`) states ND under
+another source.
 
 ### DBT and its key
 

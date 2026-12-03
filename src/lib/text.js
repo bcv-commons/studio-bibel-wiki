@@ -1,13 +1,18 @@
 // An edition's text, fetched through its catalog route (catalog.editions): a whole book as USJ
-// (helloAO, the CDN's own editions), or one chapter as plain data for bookText (DBT).
+// (helloAO, the CDN's own editions), or one chapter as plain data for bookText (DBT, PKF).
 import { mergeBookUsj } from './vendor/verse_text/helloao_to_usj.mjs';
 import { extractSofria } from './vendor/verse_text/extract_sofria.js';
 import { extractPlain } from './vendor/verse_text/extract_plain.js';
 import { firstNumber } from './vendor/verse_text/rule.js';
 
+/** Sofria published on the CDN as chapter files only, <path><BOOK>/<ch>.sofria.json, with no book USJ
+ *  next to it: PKF collections (pkf/<iso>/sofria/, decoded by se-regional-pwa) */
+const chapterFiles = (r) => r.route === 'sofria' && !!r.path && r.path.startsWith('pkf/');
+
 /** The routes read a chapter at a time: DBT, through the site's key proxy (netlify/functions/dbt.mjs),
- *  and texts entered by hand (imported.js) */
-export const byChapter = (r) => !!r && (r.route === 'import' || (!r.path && !!r.id && (r.route === 'sofria' || r.route === 'plain')));
+ *  PKF's chapter files, and texts entered by hand (imported.js) */
+export const byChapter = (r) => !!r && (r.route === 'import' || chapterFiles(r)
+	|| (!r.path && !!r.id && (r.route === 'sofria' || r.route === 'plain')));
 
 /** The book's USJ. helloAO: every chapter, merged (bible.helloao.org/api/<id>/<BOOK>/<n>.json);
  *  the CDN's own editions: <base><path><BOOK>.usj.json. onProgress(done, total) for helloAO. */
@@ -36,16 +41,23 @@ async function helloaoChapters(id, code) {
 	return b ? b.numberOfChapters : 0;
 }
 
-/** One chapter of a DBT edition as bookText's input: {verses, paragraphStarts, headingBefore,
- *  poetryVerses, name}. sofria (text_json): DBT answers with a signed link to the chapter's Sofria,
- *  read with bibles' extract_sofria; plain (text_plain): the verses, read with extract_plain (no
- *  layout, so each verse is one paragraph). */
+/** One chapter of a DBT or PKF edition as bookText's input: {verses, paragraphStarts, headingBefore,
+ *  poetryVerses, name}. PKF: the CDN's chapter Sofria. DBT sofria (text_json): DBT answers with a
+ *  signed link to the chapter's Sofria; both read with bibles' extract_sofria. DBT plain (text_plain):
+ *  the verses, read with extract_plain (no layout, so each verse is one paragraph). */
 export async function chapterText(edition, book, chapter) {
 	const r = edition.route[book.testament];
+	const keyed = (list) => Object.fromEntries(list.map((v) => [`${chapter}:${v.verse}`, v.text]));
+	if (chapterFiles(r)) {
+		const x = await fetch(`${edition.base}${r.path}${book.code}/${chapter}.sofria.json`);
+		if (x.status === 404) throw new Error(`${edition.short} has no text for ${book.name} ${chapter}`);
+		if (!x.ok) throw new Error(`${edition.id} ${book.code} ${chapter}: HTTP ${x.status}`);
+		const doc = await x.json();
+		return { verses: keyed(extractSofria(doc)), name: book.name, ...sofriaLayout(doc, chapter) };
+	}
 	const res = await fetch(`/api/dbt/${r.id}/${book.code}/${chapter}`);
 	if (!res.ok) throw new Error(`${edition.short} ${book.code} ${chapter}: HTTP ${res.status} from DBT`);
 	const data = (await res.json()).data || [];
-	const keyed = (list) => Object.fromEntries(list.map((v) => [`${chapter}:${v.verse}`, v.text]));
 	if (r.route === 'plain') {
 		const verses = keyed(extractPlain(data));
 		if (!Object.keys(verses).length) throw new Error(`${edition.short} has no text for ${book.name} ${chapter}`);

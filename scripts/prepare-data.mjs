@@ -22,9 +22,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'static', 'data');
 const REPO = 'bcv-commons/bible-song-builder';
 
-// manifest source.provider -> the catalog's edition id prefix. PKF editions (provider cdn.bibel.wiki)
-// are left out: their catalog ids differ and the site has no reader for the pkf route yet.
+// manifest source.provider -> the catalog's edition id prefix. A PKF edition (provider cdn.bibel.wiki) is
+// keyed by its collection (p:aau_C01), the catalog's books.json `collection`, since its catalog id
+// (p:AAUPKF) is not in the manifest.
 const PREFIX = {
+	'cdn.bibel.wiki': 'p',
 	'bible.helloao.org': 'h',
 	'4.dbt.io (Digital Bible Platform / Bible Brain)': 'd',
 	'cdn.bibel.wiki/openbible': 'o',

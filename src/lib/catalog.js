@@ -49,26 +49,58 @@ export const readable = (r) => !!r && (r.route === 'helloao' || ((r.route === 's
 
 // --- Which editions are offered (the studio's choice, not song logic) -------------------------------
 // A song set to a text is an adaptation of it, so:
-//  1. no edition whose licence forbids derivatives (ND): of every licence it is offered under, none
-//     allows them (an openbible text under both CC BY-ND and CC BY-SA stays);
-//  2. a DBT (Bible Brain) edition only where its mark states a Creative Commons licence or the public
+//  1. no edition whose licence forbids derivatives (ND);
+//  2. a DBT (Bible Brain) edition only where its licence is stated as Creative Commons or the public
 //     domain, or for a book no edition from another source has, or, as an exception, for a book it has
 //     aligned when no edition from another source has that book aligned.
-// helloAO's catalog entries carry only a link to the licence, not the licence, so ND cannot be seen there.
-const ND = (t) => /no[\s-]?deriv/i.test(t) || /by-(nc-)?nd\b/i.test(t) || /\bND\b/.test(t);
-const FREE = /creative\s*commons|\bCC[\s-]?(BY|0)\b|public\s*domain|dom[ií]nio p[uú]blico/i;
+// A DBT edition that states no licence is ND where the same text states ND under another source
+// (sameTextND).
+// The licence is the catalog's `license.spdx` (bibles, doc/catalog-books.md): SPDX ids where the source
+// names the licence, null for a plain copyright. As bibles advises, an edition is ND if any id is (an
+// eBible page can give an older and a newer notice). Editions on the CDN that books.json does not list
+// (eBible, CrossWire) have only their _meta.json licences, read as text by the same rule.
+const ND = (t) => /no[\s-]?deriv/i.test(t) || /(^|[^a-z])(by-)?(nc-)?nd([^a-z]|$)/i.test(t) || /\bND\b/.test(t);
+const FREE = /creative\s*commons|\bCC[\s-]?(BY|0)\b|public\s*domain|LicenseRef-PublicDomain/i;
 
-/** 'nd' (no derivatives under any of its licences), 'free' (CC without ND, or public domain) or 'unknown' */
-function licenceKind(terms) {
+/** 'nd' (no derivatives), 'free' (stated CC without ND, or public domain) or 'unknown' (a plain
+ *  copyright, or nothing stated) */
+function licenceKind(lic = {}) {
+	let terms;
+	if (Array.isArray(lic.spdx) || lic.spdx === null) terms = lic.spdx || [];
+	else if (Array.isArray(lic.licenses)) terms = lic.licenses.map((l) => `${l.type || ''} ${l.url || ''}`);
+	else terms = [Object.values(lic).filter((v) => typeof v === 'string').join(' ')];
 	terms = terms.filter(Boolean);
-	if (terms.length && terms.every(ND)) return 'nd';
-	return terms.some((t) => FREE.test(t) && !ND(t)) ? 'free' : 'unknown';
+	if (terms.some(ND)) return 'nd';
+	return terms.some((t) => FREE.test(t)) ? 'free' : 'unknown';
 }
 
-/** the licence texts of a catalog entry, one per licence it is offered under */
-function licenceTerms(lic = {}) {
-	if (Array.isArray(lic.licenses)) return lic.licenses.map((l) => `${l.type || ''} ${l.url || ''}`);
-	return [Object.values(lic).filter((v) => typeof v === 'string').join(' ')];
+/** id -> the testaments ('nt', 'ot') in which a DBT edition is ND through a copy: DBT's marks are a bare
+ *  copyright, while the same text under another source (PKF, eBible through helloAO) often states
+ *  CC BY-NC-ND. overlap.json clusters editions with the same text (by a few probe chapters); a DBT
+ *  member without a licence of its own takes ND from a member that states it. Other sources keep their
+ *  own licence: sources can disagree (openbible lists the BSB as CC BY-NC-ND), and a probe cluster can
+ *  hold close but different translations. */
+function sameTextND(entries, clusters) {
+	const kind = (id) => licenceKind(entries[id]?.license);
+	const out = new Map();
+	for (const [key, list] of Object.entries(clusters)) {
+		const t = key.split(':')[1].startsWith('o') ? 'ot' : 'nt';
+		for (const c of list) {
+			const ids = c.ids || [];
+			if (!ids.some((id) => id[0] !== 'd' && kind(id) === 'nd')) continue;
+			for (const id of ids.filter((id) => id[0] === 'd' && kind(id) === 'unknown')) {
+				if (!out.has(id)) out.set(id, new Set());
+				out.get(id).add(t);
+			}
+		}
+	}
+	return out;
+}
+
+/** the licence as the song's notes give it: PKF's holder and licence, DBT's mark, or the link */
+function licenceLine(lic = {}) {
+	if (lic.holder || lic.license) return [lic.holder, lic.license].filter(Boolean).join(', ');
+	return lic.licenseUrl || lic.type || lic.mark || '';
 }
 
 /** rule 2 above, book by book; drops a DBT edition left with no book */
@@ -87,10 +119,12 @@ function dbtRule(list) {
  *  dir, books, route, base, alignment}], aligned ones first. books: [{code, name, testament,
  *  chapters|null, aligned}] */
 export async function editions(iso) {
-	const [books, routes, aligned] = await Promise.all([
+	const [books, routes, aligned, overlap] = await Promise.all([
 		orEmpty(getJson(langDir(iso) + 'books.json'), { entries: {} }),
 		orEmpty(getJson(langDir(iso) + 'text-route.json'), { entries: {} }),
-		orEmpty(getJson(`/data/alignments/${iso}.json`), {})]);
+		orEmpty(getJson(`/data/alignments/${iso}.json`), {}),
+		orEmpty(getJson(langDir(iso) + 'overlap.json'), { entries: {} })]);
+	const ndIn = sameTextND(books.entries || {}, overlap.entries || {});
 	const base = routes.base || CDN;
 	const ids = new Set([...Object.keys(books.entries || {}),
 		...Object.values(routes.entries || {}).flatMap((e) => Object.keys(e))]);
@@ -111,15 +145,17 @@ export async function editions(iso) {
 			e = { n: meta.name, license: { licenseUrl: (meta.licenses || []).map((l) => l.type || l.url).filter(Boolean).join(', '), licenses: meta.licenses || [] }, dir: meta.direction };
 			bookList = (meta.books || []).map((code) => ({ code, name: code, testament: null, chapters: null }));
 		}
-		const kind = licenceKind(licenceTerms(e.license));
+		const kind = licenceKind(e.license);
 		if (kind === 'nd') continue;
-		const al = aligned[id] || null;
-		bookList = bookList.filter((b) => readable(route[b.testament || (NT.has(b.code) ? 'nt' : 'ot')]))
-			.map((b) => ({ ...b, testament: b.testament || (NT.has(b.code) ? 'nt' : 'ot'), aligned: !!al && al.books.includes(b.code) }));
+		const ndHere = ndIn.get(id); // DBT: testaments where its text is ND under another source
+		const al = aligned[id] || (e.collection && aligned[`p:${e.collection}`]) || null; // PKF: by collection
+		bookList = bookList.map((b) => ({ ...b, testament: b.testament || (NT.has(b.code) ? 'nt' : 'ot') }))
+			.filter((b) => readable(route[b.testament]) && !ndHere?.has(b.testament))
+			.map((b) => ({ ...b, aligned: !!al && al.books.includes(b.code) }));
 		if (!bookList.length) continue;
 		out.push({
 			id, short: id.slice(id.indexOf(':') + 1), iso, name: e.n || id,
-			licence: e.license?.licenseUrl || e.license?.type || e.license?.mark || '', licenceKind: kind, dir: e.dir || 'ltr',
+			licence: licenceLine(e.license), licenceKind: kind, dir: e.dir || 'ltr',
 			books: bookList.sort((a, b) => ORDER.indexOf(a.code) - ORDER.indexOf(b.code)),
 			route, base, alignment: al
 		});
