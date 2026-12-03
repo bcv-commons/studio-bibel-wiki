@@ -32,7 +32,7 @@ const orEmpty = (p, empty) => p.catch((e) => {
 });
 const langDir = (iso) => `${CDN}catalog/${iso[0]}/${iso}/`;
 
-/** [{iso, name, own}] of the languages with an aligned edition the site can read, by name */
+/** [{iso, name, own}] of the languages with an edition the site offers (languages.json), by name */
 export async function languages() {
 	const [isos, names] = await Promise.all([getJson('/data/languages.json'),
 		orEmpty(getJson(`${CDN}dbt/_app/language-names.json`), { l: {} })]);
@@ -56,9 +56,10 @@ export const readable = (r) => !!r && (r.route === 'helloao' || ((r.route === 's
 // A DBT edition that states no licence is ND where the same text states ND under another source
 // (sameTextND).
 // The licence is the catalog's `license.spdx` (bibles, doc/catalog-books.md): SPDX ids where the source
-// names the licence, null for a plain copyright. As bibles advises, an edition is ND if any id is (an
-// eBible page can give an older and a newer notice). Editions on the CDN that books.json does not list
-// (eBible, CrossWire) have only their _meta.json licences, read as text by the same rule.
+// names the licence, null for a plain copyright. Several ids are alternatives (openbible) or an older and
+// a newer notice (eBible); any one of them may be used, so an edition is ND only if every id is ND.
+// Editions on the CDN that books.json does not list (eBible, CrossWire) have only their _meta.json
+// licences, read as text by the same rule.
 const ND = (t) => /no[\s-]?deriv/i.test(t) || /(^|[^a-z])(by-)?(nc-)?nd([^a-z]|$)/i.test(t) || /\bND\b/.test(t);
 const FREE = /creative\s*commons|\bCC[\s-]?(BY|0)\b|public\s*domain|LicenseRef-PublicDomain/i;
 
@@ -70,8 +71,8 @@ function licenceKind(lic = {}) {
 	else if (Array.isArray(lic.licenses)) terms = lic.licenses.map((l) => `${l.type || ''} ${l.url || ''}`);
 	else terms = [Object.values(lic).filter((v) => typeof v === 'string').join(' ')];
 	terms = terms.filter(Boolean);
-	if (terms.some(ND)) return 'nd';
-	return terms.some((t) => FREE.test(t)) ? 'free' : 'unknown';
+	if (terms.length && terms.every(ND)) return 'nd';
+	return terms.some((t) => FREE.test(t) && !ND(t)) ? 'free' : 'unknown';
 }
 
 /** id -> the testaments ('nt', 'ot') in which a DBT edition is ND through a copy: DBT's marks are a bare
@@ -117,12 +118,13 @@ function dbtRule(list) {
 
 /** The language's editions the site can read and offers: [{id, short, iso, name, licence, licenceKind,
  *  dir, books, route, base, alignment}], aligned ones first. books: [{code, name, testament,
- *  chapters|null, aligned}] */
-export async function editions(iso) {
+ *  chapters|null, aligned}]. `alignments` is the site's /data/alignments/<iso>.json; npm run data passes
+ *  it in, to list only the languages with something to offer. */
+export async function editions(iso, alignments) {
 	const [books, routes, aligned, overlap] = await Promise.all([
 		orEmpty(getJson(langDir(iso) + 'books.json'), { entries: {} }),
 		orEmpty(getJson(langDir(iso) + 'text-route.json'), { entries: {} }),
-		orEmpty(getJson(`/data/alignments/${iso}.json`), {}),
+		alignments || orEmpty(getJson(`/data/alignments/${iso}.json`), {}),
 		orEmpty(getJson(langDir(iso) + 'overlap.json'), { entries: {} })]);
 	const ndIn = sameTextND(books.entries || {}, overlap.entries || {});
 	const base = routes.base || CDN;

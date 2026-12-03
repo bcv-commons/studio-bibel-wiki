@@ -5,7 +5,9 @@
 //   plan/<BOOK>/*.json      the release's song plans (plans.zip)
 //   alignments/<iso>.json   catalog edition id -> its bcv-commons alignment: compact edition, verse map,
 //                           full layer, from compact-alignments manifest.json at the pinned revision
-//   languages.json          the languages that have an aligned edition the site can read
+//   languages.json          the languages that have an aligned edition the site can read and that offer
+//                           at least one edition under the studio's licence rule (src/lib/catalog.js,
+//                           run here against the catalog on cdn.bibel.wiki)
 //   version.json            which release and which manifest
 //
 // The release is the tag of the bible-song-builder dependency in package.json
@@ -17,6 +19,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { unzipSync } from 'fflate';
+import { editions as offered } from '../src/lib/catalog.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'static', 'data');
@@ -89,6 +92,7 @@ async function main() {
 
 	await mkdir(join(OUT, 'alignments'), { recursive: true });
 	const languages = [];
+	const index = {};
 	let editions = 0;
 	for (const [iso, lang] of Object.entries(manifest.languages)) {
 		const out = {};
@@ -103,11 +107,35 @@ async function main() {
 		if (!Object.keys(out).length) continue;
 		await writeFile(join(OUT, 'alignments', `${iso}.json`), JSON.stringify(out));
 		editions += Object.keys(out).length;
+		index[iso] = out;
 		if (Object.keys(out).some((id) => READABLE.has(id[0]))) languages.push(iso);
 	}
-	await writeFile(join(OUT, 'languages.json'), JSON.stringify(languages.sort()));
+	const kept = await withEditions(languages, index);
+	await writeFile(join(OUT, 'languages.json'), JSON.stringify(kept.sort()));
 	await writeFile(stamp, JSON.stringify({ release: tag, 'compact-alignments': pin.revision }, null, 1));
-	console.log(`static/data: release ${tag}, ${n} plan files, ${editions} aligned editions, ${languages.length} languages`);
+	console.log(`static/data: release ${tag}, ${n} plan files, ${editions} aligned editions, ${kept.length} languages`
+		+ ` (${languages.length - kept.length} left out: no edition whose licence allows songs)`);
+}
+
+/** The languages for which the page would offer an edition (catalog.editions, the same code the page
+ *  runs). A language the catalog could not be read for is kept, so a network hiccup does not drop it. */
+async function withEditions(isos, index) {
+	const keep = new Set();
+	let i = 0, failed = 0;
+	async function worker() {
+		while (i < isos.length) {
+			const iso = isos[i++];
+			try {
+				if ((await offered(iso, index[iso])).length) keep.add(iso);
+			} catch {
+				failed++;
+				keep.add(iso);
+			}
+		}
+	}
+	await Promise.all(Array.from({ length: 16 }, worker));
+	if (failed) console.warn(`static/data: the catalog could not be read for ${failed} languages; they are kept`);
+	return isos.filter((iso) => keep.has(iso));
 }
 
 await main();

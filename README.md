@@ -32,7 +32,9 @@ every licence it is offered under). A DBT Bible is offered only where its licenc
 public domain, or for a book no Bible from another source has, or, as an exception, for a book it has aligned when no
 Bible from another source has that book aligned (`src/lib/catalog.js`). The licence is the catalog's `license.spdx`;
 a DBT Bible that states none is taken as ND where the same text (by the catalog's `overlap.json`) states ND under
-another source.
+another source. Several licences listed for one Bible are alternatives, so it is ND only if all of them are. The
+language list holds only languages left with a Bible to offer: `npm run data` runs the same code against the catalog
+when it makes `languages.json`.
 
 ### DBT and its key
 
@@ -47,7 +49,8 @@ read on its own; when a singer is named in another chapter of the book, that cha
 `package.json` pins the library: `"bible-song-builder": "github:bcv-commons/bible-song-builder#vX.Y.Z"`.
 `npm run data` (part of `dev` and `build`, `scripts/prepare-data.mjs`) downloads that tag's release files,
 `config.json` and `plans.zip`, into `static/data/`, and makes an index of the aligned editions per language from the
-compact-alignments manifest at the revision that config pins. So the library, the plans and the config always come
+compact-alignments manifest at the revision that config pins, and the language list (above). It runs again when the
+tag changes; delete `static/data/version.json` to run it anyway (to pick up catalog changes, say). So the library, the plans and the config always come
 from one version. To move to a new release:
 `npm install bible-song-builder@github:bcv-commons/bible-song-builder#vX.Y.Z` (a plain `npm install` after editing
 the tag does not update it); the next `npm run data` fetches that release's files.
