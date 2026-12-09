@@ -121,20 +121,28 @@ async function main() {
  *  runs). A language the catalog could not be read for is kept, so a network hiccup does not drop it. */
 async function withEditions(isos, index) {
 	const keep = new Set();
-	let i = 0, failed = 0;
+	const failed = [];
+	let i = 0;
 	async function worker() {
 		while (i < isos.length) {
 			const iso = isos[i++];
-			try {
-				if ((await offered(iso, index[iso])).length) keep.add(iso);
-			} catch {
-				failed++;
-				keep.add(iso);
+			for (let attempt = 1; ; attempt++) {
+				try {
+					if ((await offered(iso, index[iso])).length) keep.add(iso);
+					break;
+				} catch (e) {
+					if (attempt < 3) { await new Promise((r) => setTimeout(r, 2000 * attempt)); continue; } // a failed fetch is not cached
+					failed.push(`${iso}: ${e.cause?.code || e.message}`);
+					keep.add(iso);
+					break;
+				}
 			}
 		}
 	}
-	await Promise.all(Array.from({ length: 16 }, worker));
-	if (failed) console.warn(`static/data: the catalog could not be read for ${failed} languages; they are kept`);
+	await Promise.all(Array.from({ length: 8 }, worker));
+	if (failed.length) {
+		console.warn(`static/data: the catalog could not be read for ${failed.length} languages; they are kept (${failed.slice(0, 3).join('; ')})`);
+	}
 	return isos.filter((iso) => keep.has(iso));
 }
 
