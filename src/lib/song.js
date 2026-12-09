@@ -94,7 +94,8 @@ async function load(edition, book, read, onStatus) {
 
 const pad = (n) => String(n).padStart(3, '0');
 
-/** {lyrics, style, notes, chars, data} of one edition chapter. For an edition read by chapter: a
+/** {lyrics, style, notes, chars, data, parts} of one edition chapter (parts: [{label, verses, lyrics,
+ *  notes, chars}], each a song of its own, empty when the chapter is one song). For an edition read by chapter: a
  *  speaker the chapter does not name points to the chapter of the book that does; that chapter is
  *  fetched too and the song made again from both, so it is the one the whole book would give. */
 export async function song(prep, book, chapter, onStatus = () => {}) {
@@ -120,7 +121,8 @@ function credit(prep, res) {
 	const rev = prep.ctx.cfg.pins.huggingface['compact-alignments'].revision.slice(0, 10);
 	const line = `Alignment: entered by hand with the text (import/${prep.edition.short}/, make-tanakh's full_align.py`
 		+ ` format), on the source word index of bcv-commons/compact-alignments @${rev}.`;
-	return { ...res, notes: res.notes.split('\n').map((l) => (l.startsWith('Alignment: ') ? line : l)).join('\n') };
+	const fix = (notes) => notes.split('\n').map((l) => (l.startsWith('Alignment: ') ? line : l)).join('\n');
+	return { ...res, notes: fix(res.notes), parts: (res.parts || []).map((p) => ({ ...p, notes: fix(p.notes) })) };
 }
 
 async function project({ ctx, vmap, planChapters }, book, chapter) {

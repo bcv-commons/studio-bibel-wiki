@@ -27,11 +27,14 @@
 	let chapters = $state([]);
 	let alignment = $state(null);
 	let result = $state(null);
+	let part = $state(0); // which part of a chapter cut into parts (bible-song-builder 0.4.8+), one song each
 	let status = $state('');
 	let error = $state('');
 	let lost = $state(false); // the error is a lost connection: offer to try again
 
 	const edition = $derived(eds.find((e) => e.id === edId) || null);
+	const parts = $derived(result?.parts?.length ? result.parts : null);
+	const shown = $derived(parts ? parts[Math.min(part, parts.length - 1)] : result); // {lyrics, notes, chars}
 	const current = $derived(langs.find((l) => l.iso === iso) || null);
 	const book = $derived(edition?.books.find((b) => b.code === bookCode) || null);
 	const maxChars = 5000;
@@ -132,7 +135,10 @@
 			return;
 		}
 		const res = await run('Writing the song …', () => song(prep, b, c, (s) => (status = s)));
-		if (res && chapter === c && bookCode === b.code) result = res;
+		if (res && chapter === c && bookCode === b.code) {
+			part = 0;
+			result = res;
+		}
 	}
 
 	// a book with an unknown chapter count (CDN editions): load it to learn its chapters
@@ -261,6 +267,15 @@
 		{:else if off}
 			<p class="note">This chapter's text differs from the text the alignment was made from, so each verse is one line here.</p>
 		{/if}
+		{#if parts}
+			<p class="note">This chapter is too long for one song, so it is cut into {parts.length} parts, each a song
+				of its own. Make each part in Suno with the same Style.</p>
+			<nav class="parts">
+				{#each parts as p, i (p.label)}
+					<button class:on={shown === p} onclick={() => (part = i)}>Part {p.label}<span>{p.verses[0]}–{p.verses[1]} · {p.chars} characters</span></button>
+				{/each}
+			</nav>
+		{/if}
 		<section class="out">
 			<article>
 				<header><h2>Style</h2><Copy text={result.style} /></header>
@@ -268,15 +283,15 @@
 			</article>
 			<article>
 				<header>
-					<h2>Lyrics</h2>
-					<span class:over={result.chars > maxChars}>{result.chars} characters{result.chars > maxChars ? `, over Suno's ${maxChars}` : ''}</span>
-					<Copy text={result.lyrics} />
+					<h2>Lyrics{parts ? `, part ${shown.label}` : ''}</h2>
+					<span class:over={shown.chars > maxChars}>{shown.chars} characters{shown.chars > maxChars ? `, over Suno's ${maxChars}` : ''}</span>
+					<Copy text={shown.lyrics} />
 				</header>
-				<pre dir={edition.dir}>{result.lyrics}</pre>
+				<pre dir={edition.dir}>{shown.lyrics}</pre>
 			</article>
 			<article>
-				<header><h2>Notes</h2><Copy text={result.notes} /></header>
-				<pre class="notes">{result.notes}</pre>
+				<header><h2>Notes{parts ? `, part ${shown.label}` : ''}</h2><Copy text={shown.notes} /></header>
+				<pre class="notes">{shown.notes}</pre>
 			</article>
 		</section>
 	{/if}
@@ -319,6 +334,11 @@
 	.error { color: #a12; }
 	.again { font: inherit; font-size: 0.9rem; padding: 0.2rem 0.7rem; border: 1px solid #a12; border-radius: 6px; background: #fff; color: #a12; cursor: pointer; }
 	.note { background: #fff6e0; border: 1px solid #ecd9a6; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.9rem; }
+	.parts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
+	.parts button { font: inherit; font-size: 0.95rem; padding: 0.35rem 0.8rem; border: 1px solid #8a6d3b; border-radius: 6px; background: #fff; color: #6b4f1d; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; }
+	.parts button span { font-size: 0.78rem; color: #777; }
+	.parts button.on { background: #8a6d3b; color: #fff; }
+	.parts button.on span { color: #f3ead8; }
 	.out { display: grid; gap: 1rem; }
 	article { background: #fff; border: 1px solid #e3e3df; border-radius: 8px; padding: 0.75rem 1rem; }
 	article header { display: flex; align-items: center; gap: 0.75rem; padding: 0; margin: 0; max-width: none; }
