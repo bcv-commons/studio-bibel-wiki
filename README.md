@@ -20,7 +20,7 @@ exception is a small function that adds the Digital Bible Platform key to a requ
 |---|---|---|
 | Languages, Bibles, books, text routes | the [bibles catalog](https://github.com/bcv-commons/bibles), `cdn.bibel.wiki/catalog/` | when chosen |
 | The book's text | its catalog route: [helloAO](https://bible.helloao.org), USJ or Sofria on the CDN (PKF collections as chapter files), or the [Digital Bible Platform](https://4.dbt.io) (DBT) one chapter at a time | when a chapter is chosen |
-| The word alignment, the lexeme index, the verse map | bcv-commons datasets on Hugging Face, at the revisions the release pins | then |
+| The word alignment, the source word index, the verse map | bcv-commons datasets on Hugging Face ([part-alignments](https://huggingface.co/datasets/bcv-commons/part-alignments), CC BY 4.0, and the BSB's hand-made layer), at the revisions the release pins; each file once per page visit | then |
 | The song plans and the config | this site, `/data/` (from the bible-song-builder release) | then |
 
 A Bible is listed when its catalog route is one the studio reads (helloAO, USJ or Sofria on the CDN, PKF, DBT Sofria or
@@ -49,7 +49,8 @@ read on its own; when a singer is named in another chapter of the book, that cha
 `package.json` pins the library: `"bible-song-builder": "github:bcv-commons/bible-song-builder#vX.Y.Z"`.
 `npm run data` (part of `dev` and `build`, `scripts/prepare-data.mjs`) downloads that tag's release files,
 `config.json` and `plans.zip`, into `static/data/`, and makes an index of the aligned editions per language from the
-compact-alignments manifest at the revision that config pins, and the language list (above). It runs again when the
+part-alignments manifest at the revision that config pins (a New Testament aligned to a Hebrew
+NT instead of the Greek is left out: the song plans can't use it), and the language list (above). It runs again when the
 tag changes; delete `static/data/version.json` to run it anyway (to pick up catalog changes, say). So the library, the plans and the config always come
 from one version. To move to a new release:
 `npm install bible-song-builder@github:bcv-commons/bible-song-builder#vX.Y.Z` (a plain `npm install` after editing

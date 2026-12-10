@@ -3,8 +3,9 @@
 //
 //   config.json             the release's client config (config/ of bible-song-builder, its pins)
 //   plan/<BOOK>/*.json      the release's song plans (plans.zip)
-//   alignments/<iso>.json   catalog edition id -> its bcv-commons alignment: compact edition, verse map,
-//                           full layer, from compact-alignments manifest.json at the pinned revision
+//   alignments/<iso>.json   catalog edition id -> its bcv-commons alignment: edition folder
+//                           (compact_edition, the library's name for it), index, verse map, books, full
+//                           layer, from part-alignments manifest.json at the pinned revision
 //   languages.json          the languages that have an aligned edition the site can read and that offer
 //                           at least one edition under the studio's licence rule (src/lib/catalog.js,
 //                           run here against the catalog on cdn.bibel.wiki)
@@ -25,7 +26,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'static', 'data');
 const REPO = 'bcv-commons/bible-song-builder';
 
-// manifest source.provider -> the catalog's edition id prefix. A PKF edition (provider cdn.bibel.wiki) is
+// part-alignments manifest source.provider -> the catalog's edition id prefix. A PKF edition (provider cdn.bibel.wiki) is
 // keyed by its collection (p:aau_C01), the catalog's books.json `collection`, since its catalog id
 // (p:AAUPKF) is not in the manifest.
 const PREFIX = {
@@ -49,10 +50,19 @@ async function release() {
 	return tag;
 }
 
+/** A URL's bytes; a failed connection or a server error is tried again (3 tries), as Hugging Face's
+ *  CDN at times does not answer */
 async function get(url) {
-	const r = await fetch(url);
-	if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-	return new Uint8Array(await r.arrayBuffer());
+	for (let attempt = 1; ; attempt++) {
+		try {
+			const r = await fetch(url);
+			if (!r.ok && (r.status < 500 || attempt === 3)) throw Object.assign(new Error(`${url}: HTTP ${r.status}`), { final: true });
+			if (r.ok) return new Uint8Array(await r.arrayBuffer());
+		} catch (e) {
+			if (e.final || attempt === 3) throw e;
+		}
+		await new Promise((r) => setTimeout(r, 3000 * attempt));
+	}
 }
 
 async function main() {
@@ -83,7 +93,8 @@ async function main() {
 	}
 
 	const cfg = JSON.parse(new TextDecoder().decode(config));
-	const pin = cfg.pins.huggingface['compact-alignments'];
+	const pin = cfg.pins.huggingface['part-alignments'];
+	if (!pin) throw new Error(`release ${tag}: no part-alignments pin in config.json (bible-song-builder 0.5.0 or later is needed)`);
 	const manifest = JSON.parse(new TextDecoder().decode(
 		await get(`https://huggingface.co/datasets/${pin.repo}/resolve/${pin.revision}/manifest.json`)));
 	// full alignment layers bible-song-builder pins (the BSB's), by compact edition
@@ -99,8 +110,13 @@ async function main() {
 		for (const [ed, e] of Object.entries(lang.editions)) {
 			const p = PREFIX[e.source?.provider];
 			if (!p || !e.source.edition) continue;
+			// aligned to other source words than the song plans (a New Testament aligned to a Hebrew NT,
+			// index other than _index): the library cannot use it, so it is not offered as aligned
+			if (e.index && e.index !== '_index') continue;
 			out[`${p}:${e.source.edition}`] = {
-				compact_edition: ed, verse_map: e.verse_map, books: e.books,
+				compact_edition: ed, verse_map: e.verse_map,
+				books: Array.isArray(e.books) ? e.books : Object.keys(e.books || {}), // {BOOK: file}, or a list (grain "word")
+				...(e.index ? { index: e.index } : {}),
 				...(full[ed] ? { full_layer: full[ed] } : {})
 			};
 		}
@@ -112,7 +128,7 @@ async function main() {
 	}
 	const kept = await withEditions(languages, index);
 	await writeFile(join(OUT, 'languages.json'), JSON.stringify(kept.sort()));
-	await writeFile(stamp, JSON.stringify({ release: tag, 'compact-alignments': pin.revision }, null, 1));
+	await writeFile(stamp, JSON.stringify({ release: tag, 'part-alignments': pin.revision }, null, 1));
 	console.log(`static/data: release ${tag}, ${n} plan files, ${editions} aligned editions, ${kept.length} languages`
 		+ ` (${languages.length - kept.length} left out: no edition whose licence allows songs)`);
 }

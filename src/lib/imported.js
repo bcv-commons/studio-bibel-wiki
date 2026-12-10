@@ -5,7 +5,8 @@
 //   .txt    make-tanakh's prose draft: !!<meta>!! lines, ===title===, ==heading==, v<n> verse
 //           markers, //1 //2 poetry lines, a blank line between paragraphs, {X: …} inline notes
 //   .align  make-tanakh's scripts/full_align.py working file: "# text <hash>", then per verse
-//           <verse>\t<main string>\t<fn string>\t<profile>, ordinals into compact-alignments' _index
+//           <verse>\t<main string>\t<fn string>\t<profile>, ordinals into the source words (sourceWords)
+import { sourceWords } from 'bible-song-builder';
 import { ORDER } from './catalog.js';
 
 const NT = new Set(ORDER.slice(ORDER.indexOf('MAT')));
@@ -147,7 +148,8 @@ function chapter(project, book, c) {
 export const chapterText = async (edition, book, c) => (await chapter(edition.short, book.code, c)).input;
 
 /** The library's files, with this edition's alignment as a full-alignments layer: the main strings
- *  parallel to _index/<BOOK>_lexemes.json, and {fn} in the .meta.json. Only chapters whose text
+ *  parallel to the source words of the book (the library's sourceWords, from part-alignments' index
+ *  _index/<BOOK>.json), and {fn} in the .meta.json. Only chapters whose text
  *  still matches their alignment are given; stale(book) names the others. */
 export function withAlignment(files, edition) {
 	const layer = edition.alignment.full_layer;
@@ -156,7 +158,7 @@ export function withAlignment(files, edition) {
 		if (!built.has(code)) {
 			built.set(code, (async () => {
 				const book = edition.books.find((b) => b.code === code);
-				const lexemes = await files.json('compact-alignments', `_index/${code}_lexemes.json`);
+				const { lexemes } = await sourceWords(files, code);
 				const got = book ? await Promise.all(book.chapterList.map(async (c) => [c, await chapter(edition.short, code, c)])) : [];
 				const fresh = new Map(got.filter(([, x]) => x.fresh));
 				const pick = (i) => Object.keys(lexemes).map((ref) => {

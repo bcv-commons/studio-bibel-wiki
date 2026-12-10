@@ -1,6 +1,7 @@
 // The song of a chapter: bible-song-builder's projection, with its inputs fetched just in time.
 // The release data (config, plans, alignment index) is served by this site under /data/; the
-// alignments come from the bcv-commons datasets on Hugging Face at the revisions the config pins.
+// alignments come from the bcv-commons datasets on Hugging Face (part-alignments) at the revisions
+// the config pins.
 import { Config, bookText, chapterPlan, lexemeKeys, loadAlignment, loadBookText, prepareBook, projectChapter, spineChapters, verseMap } from 'bible-song-builder';
 import { getJson } from './catalog.js';
 import { bookUsj, byChapter, chapterText } from './text.js';
@@ -10,14 +11,23 @@ let configP = null;
 export const config = () => (configP ??= getJson('/data/config.json').then((b) => new Config(b))
 	.catch((e) => { configP = null; throw e; })); // not kept when it fails: trying again fetches again
 
+// a dataset file's text, fetched once per page visit: the library asks for the same file from several
+// places (the part index for the alignment, the lexeme keys and the source words). A failure is not kept.
+const hfFiles = new Map();
+
 /** files for the library: a file of a pinned bcv-commons dataset, or null */
 function files(cfg) {
-	const text = async (ds, path) => {
+	const text = (ds, path) => {
 		const pin = cfg.pins.huggingface[ds];
-		const res = await fetch(`https://huggingface.co/datasets/${pin.repo}/resolve/${pin.revision}/${path}`);
-		if (res.status === 404) return null;
-		if (!res.ok) throw new Error(`${ds}/${path}: HTTP ${res.status}`);
-		return res.text();
+		const url = `https://huggingface.co/datasets/${pin.repo}/resolve/${pin.revision}/${path}`;
+		if (!hfFiles.has(url)) {
+			hfFiles.set(url, fetch(url).then((res) => {
+				if (res.status === 404) return null;
+				if (!res.ok) throw new Error(`${ds}/${path}: HTTP ${res.status}`);
+				return res.text();
+			}).catch((e) => { hfFiles.delete(url); throw e; }));
+		}
+		return hfFiles.get(url);
 	};
 	return { text, json: async (ds, path) => { const t = await text(ds, path); return t === null ? null : JSON.parse(t); } };
 }
@@ -63,6 +73,7 @@ async function load(edition, book, read, onStatus) {
 	const ed = {
 		name: edition.short, iso: edition.iso, licence: edition.licence || edition.name,
 		compact_edition: al0.compact_edition || null, full_layer: al0.full_layer || null,
+		...(al0.index ? { index: al0.index } : {}),
 		verse_map: al0.verse_map || '_versification_eng.json'
 	};
 	let bt;
@@ -118,9 +129,9 @@ export async function song(prep, book, chapter, onStatus = () => {}) {
 /** A text entered by hand: its alignment came with it, not from a bcv-commons layer */
 function credit(prep, res) {
 	if (!prep.edition?.imported) return res;
-	const rev = prep.ctx.cfg.pins.huggingface['compact-alignments'].revision.slice(0, 10);
+	const rev = prep.ctx.cfg.pins.huggingface['part-alignments'].revision.slice(0, 10);
 	const line = `Alignment: entered by hand with the text (import/${prep.edition.short}/, make-tanakh's full_align.py`
-		+ ` format), on the source word index of bcv-commons/compact-alignments @${rev}.`;
+		+ ` format), on the source word index of bcv-commons/part-alignments @${rev}.`;
 	const fix = (notes) => notes.split('\n').map((l) => (l.startsWith('Alignment: ') ? line : l)).join('\n');
 	return { ...res, notes: fix(res.notes), parts: (res.parts || []).map((p) => ({ ...p, notes: fix(p.notes) })) };
 }
