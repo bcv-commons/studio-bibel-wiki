@@ -6,7 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { editions as loadEditions, languages as loadLanguages, offline } from '#lib/catalog.js';
 	import { prepare, song } from '#lib/song.js';
-	import { edition as importedEdition, projects as loadProjects } from '#lib/imported.js';
+	import { drafts as loadDrafts, edition as importedEdition, projects as loadProjects } from '#lib/imported.js';
 	import Copy from '#lib/Copy.svelte';
 	import LanguagePicker from '#lib/LanguagePicker.svelte';
 	import BookPicker from '#lib/BookPicker.svelte';
@@ -43,7 +43,7 @@
 		const q = new URLSearchParams();
 		if (imp) q.set('imp', imp);
 		if (iso) q.set('lang', iso);
-		if (edId) q.set('ed', edId);
+		if (edId) q.set('ed', edId.replace(/^([a-z]):/, '$1-')); // d:FIN38CB as d-FIN38CB: no %3A in the link
 		if (bookCode) q.set('book', bookCode);
 		if (chapter) q.set('ch', String(chapter));
 		goto(`?${q}`, { replace: true, reset: false });
@@ -76,7 +76,11 @@
 		result = null;
 		remember();
 		if (!code) return;
-		const list = await run('Reading the catalog …', () => loadEditions(code));
+		const list = await run('Reading the catalog …', async () => {
+			const draftOnly = langs.find((l) => l.iso === code)?.draftOnly; // the catalog has nothing for it
+			const [published, drafts] = await Promise.all([draftOnly ? [] : loadEditions(code), loadDrafts(code)]);
+			return [...published, ...drafts];
+		});
 		if (!list || iso !== code) return;
 		eds = list;
 		const ed = list.find((e) => e.id === want.ed) || (list.length === 1 ? list[0] : null);
@@ -170,7 +174,7 @@
 
 	onMount(() => {
 		const q = new URLSearchParams(location.search);
-		restore({ imp: q.get('imp'), lang: q.get('lang'), ed: q.get('ed'), book: q.get('book'), ch: Number(q.get('ch')) || 0 });
+		restore({ imp: q.get('imp'), lang: q.get('lang'), ed: q.get('ed')?.replace(/^([a-z])-/, '$1:'), book: q.get('book'), ch: Number(q.get('ch')) || 0 });
 	});
 
 	// after a lost connection: the same choice again, from the start
@@ -262,6 +266,11 @@
 	{/if}
 
 	{#if result && !status}
+		{#if edition.draft}
+			<p class="note">This is a draft translation, not yet reviewed: read the song against the text before you use it.
+				{#if edition.draft.review}<a href={edition.draft.review.replaceAll('{book}', bookCode).replaceAll('{chapter}', String(chapter))}
+					target="_blank" rel="noopener">Help review this chapter</a>.{/if}</p>
+		{/if}
 		{#if !edition.alignment || alignment?.kind === 'none'}
 			<p class="note">This Bible has no word alignment to the Hebrew and Greek yet, so each verse is one line and the voices and moods are left out.</p>
 		{:else if off}

@@ -22,6 +22,7 @@ exception is a small function that adds the Digital Bible Platform key to a requ
 | The book's text | its catalog route: [helloAO](https://bible.helloao.org), USJ or Sofria on the CDN (PKF collections as chapter files), or the [Digital Bible Platform](https://4.dbt.io) (DBT) one chapter at a time | when a chapter is chosen |
 | The word alignment, the source word index, the verse map | bcv-commons datasets on Hugging Face ([part-alignments](https://huggingface.co/datasets/bcv-commons/part-alignments), CC BY 4.0, and the BSB's hand-made layer), at the revisions the release pins; each file once per page visit | then |
 | The song plans and the config | this site, `/data/` (from the bible-song-builder release) | then |
+| A draft's chapter and its alignment | the draft's repository on GitHub (`raw.githubusercontent.com`), see Drafts below | when a chapter is chosen |
 
 A Bible is listed when its catalog route is one the studio reads (helloAO, USJ or Sofria on the CDN, PKF, DBT Sofria or
 plain text). In the Bible panel the aligned Bibles come first; a Bible with no bcv-commons word alignment is marked,
@@ -71,6 +72,20 @@ it starts `npm run dev` itself and puts the function in front of it.
 
 `SONG_DATA_DIR=<folder with config.json and plans.zip> npm run data` uses local release files instead of
 downloading them.
+
+### Drafts
+
+The Tanakh drafts of [global-tanakh](https://github.com/global-tanakh) (CC0, one repository per language, the same as
+bibel-wiki offers) are offered as one more Bible of their language, after its published ones: today Bernese Swiss
+German (`gsw-be`), Danish (`dan`) and Palatine German (`pfl`). The repositories are listed in `drafts.json`; to add a
+language, add its repository there. `npm run data` (`scripts/drafts.mjs`, on every run) lists each one's books and
+chapters through the GitHub API into `static/data/drafts.json` (`GITHUB_TOKEN` raises the API limit; a repository
+that can't be read keeps its entry as it was). The page reads a chapter live from the repository's `main` branch: the
+text (`<BOOK>/<BOOK>_<CCC>.md`) and its word alignment to the Hebrew (`.align`, which carries the text's hash, so an
+alignment made for an older text is not used). So unlike everything else here, a draft is not pinned: an edit shows at
+once, a new chapter after the next `npm run data`. A language with only a draft (Bernese, Palatine) is in the
+language list through it. The page marks a song from a draft as a draft not yet reviewed, with a link to review the
+chapter. Edition ids are `t:<repository>` (`?ed=t-dan` in the address).
 
 ### Texts entered by hand
 

@@ -10,8 +10,8 @@ import { firstNumber } from './vendor/verse_text/rule.js';
 const chapterFiles = (r) => r.route === 'sofria' && !!r.path && r.path.startsWith('pkf/');
 
 /** The routes read a chapter at a time: DBT, through the site's key proxy (netlify/functions/dbt.mjs),
- *  PKF's chapter files, and texts entered by hand (imported.js) */
-export const byChapter = (r) => !!r && (r.route === 'import' || chapterFiles(r)
+ *  PKF's chapter files, drafts and texts entered by hand (imported.js) */
+export const byChapter = (r) => !!r && (r.route === 'import' || r.route === 'draft' || chapterFiles(r)
 	|| (!r.path && !!r.id && (r.route === 'sofria' || r.route === 'plain')));
 
 /** The book's USJ. helloAO: every chapter, merged (bible.helloao.org/api/<id>/<BOOK>/<n>.json);

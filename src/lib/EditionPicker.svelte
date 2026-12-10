@@ -8,7 +8,7 @@
 	/** @type {{ editions: any[], current: string, anchor: DOMRect|null, onPick: (id: string) => void, onClose: () => void }} */
 	let { editions, current, anchor, onPick, onClose } = $props();
 
-	const SOURCE = { d: 'Bible Brain (DBT)', h: 'helloAO', o: 'openbible.info', e: 'eBible.org', c: 'CrossWire', import: 'entered by hand' };
+	const SOURCE = { d: 'Bible Brain (DBT)', h: 'helloAO', o: 'openbible.info', e: 'eBible.org', c: 'CrossWire', p: 'PKF', t: 'draft, global-tanakh', import: 'entered by hand' };
 	const source = (e) => SOURCE[e.id.split(':')[0]] || e.id.split(':')[0];
 	const FILTER_FROM = 8;
 

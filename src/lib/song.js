@@ -126,12 +126,16 @@ export async function song(prep, book, chapter, onStatus = () => {}) {
 	return credit(both, await project(both, book, chapter));
 }
 
-/** A text entered by hand: its alignment came with it, not from a bcv-commons layer */
+/** A draft or a text entered by hand: its alignment came with it, not from a bcv-commons layer */
 function credit(prep, res) {
-	if (!prep.edition?.imported) return res;
+	const ed = prep.edition;
+	if (!ed?.imported) return res;
 	const rev = prep.ctx.cfg.pins.huggingface['part-alignments'].revision.slice(0, 10);
-	const line = `Alignment: entered by hand with the text (import/${prep.edition.short}/, make-tanakh's full_align.py`
-		+ ` format), on the source word index of bcv-commons/part-alignments @${rev}.`;
+	const line = ed.draft
+		? `Alignment: the draft's own (https://github.com/${ed.draft.repo}, ${ed.draft.branch}, the chapter's .align file,`
+			+ ` CC0), on the source word index of bcv-commons/part-alignments @${rev}.`
+		: `Alignment: entered by hand with the text (import/${ed.short}/, make-tanakh's full_align.py`
+			+ ` format), on the source word index of bcv-commons/part-alignments @${rev}.`;
 	const fix = (notes) => notes.split('\n').map((l) => (l.startsWith('Alignment: ') ? line : l)).join('\n');
 	return { ...res, notes: fix(res.notes), parts: (res.parts || []).map((p) => ({ ...p, notes: fix(p.notes) })) };
 }

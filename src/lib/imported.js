@@ -1,7 +1,16 @@
-// Texts entered by hand, with their own alignment: import/<project>/<book><ccc>.txt and .align, served
-// by the local dev server only (scripts/import-texts.mjs). A project is shown as one more edition,
-// read a chapter at a time like DBT, and its alignment is handed to the library as a full-alignments
-// layer of its own.
+// Texts that come with their own alignment, read a chapter at a time like DBT; the alignment is handed
+// to the library as a full-alignments layer of its own.
+//
+// Drafts (drafts.json, static/data/drafts.json): the Tanakh drafts of github.com/global-tanakh, CC0,
+// one repository per language, shown as one more edition of their language (id t:<repository>).
+// The chapters are read live from the repository (raw.githubusercontent.com), FORMAT.md there:
+//   <BOOK>/<BOOK>_<CCC>.md     front matter, "# title", "## heading" lines, one verse a line:
+//                              "chapter:verse<TAB>text"
+//   <BOOK>/<BOOK>_<CCC>.align  as below; "# text" is the SHA-256 of the .md's verse lines as
+//                              "chapter:verse:text", in order, joined by newlines
+//
+// Texts entered by hand: import/<project>/<book><ccc>.txt and .align, served by the local dev server
+// only (scripts/import-texts.mjs), shown as an edition of their own.
 //   .txt    make-tanakh's prose draft: !!<meta>!! lines, ===title===, ==heading==, v<n> verse
 //           markers, //1 //2 poetry lines, a blank line between paragraphs, {X: …} inline notes
 //   .align  make-tanakh's scripts/full_align.py working file: "# text <hash>", then per verse
@@ -12,11 +21,34 @@ import { ORDER } from './catalog.js';
 const NT = new Set(ORDER.slice(ORDER.indexOf('MAT')));
 const ISO = 'bar'; // Bavarian, the ISO 639-3 group of Viennese; the library has no settings for it, so defaults
 
-const get = (url) => fetch(url, { cache: 'no-store' }).then((r) => {
+const get = (url, opts = { cache: 'no-store' }) => fetch(url, opts).then((r) => {
 	if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
 	return r.text();
 });
 const file = (project, book, c, ext) => `/import/${project}/${book.toLowerCase()}${String(c).padStart(3, '0')}.${ext}`;
+const draftFile = (route, book, c, ext) =>
+	`https://raw.githubusercontent.com/${route.repo}/${route.branch}/${book}/${book}_${String(c).padStart(3, '0')}.${ext}`;
+
+let draftList = null;
+/** The drafts of a language as editions (the shape catalog.editions gives); [] when it has none */
+export async function drafts(iso) {
+	draftList ??= fetch('/data/drafts.json').then((r) => (r.ok ? r.json() : {})).catch((e) => { draftList = null; throw e; });
+	return Object.entries(await draftList).filter(([, d]) => d.iso === iso).map(([id, d]) => {
+		const short = id.slice(2);
+		const route = { route: 'draft', repo: d.repo, branch: d.branch };
+		const books = d.books.map((b) => ({
+			code: b.code, name: b.name, testament: NT.has(b.code) ? 'nt' : 'ot',
+			chapters: Math.max(...b.chapters), chapterList: b.chapters, aligned: true
+		}));
+		return {
+			id, short, iso, imported: true, draft: { repo: d.repo, branch: d.branch, review: d.review, word: d.draftWord },
+			name: `${d.native}, Tanakh draft${d.draftWord ? ` (${d.draftWord})` : ''}`,
+			licence: `CC0-1.0, a draft not yet reviewed (https://github.com/${d.repo})`, licenceKind: 'free',
+			dir: 'ltr', books, route: { ot: route, nt: route }, base: '',
+			alignment: { full_layer: `draft-${short}`, compact_edition: null, verse_map: '_versification_eng.json', books: books.map((b) => b.code) }
+		};
+	});
+}
 
 /** The projects in import/ with aligned chapters: [{id, books: {MAT: [5, 8]}}]. Only on the local dev
  *  server (vite dev, also under netlify dev): a built site, on Netlify or in vite preview, never asks. */
@@ -105,34 +137,86 @@ const hashText = (raw) => raw.trim().replace(/^v\d+\s+/, '').replace(NOTE, ' ').
 // the sung text: also without the poetry marks
 const singText = (raw) => hashText(raw).replace(/(^|\s)\/\/\d*(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** full_align.text_hash: sha256 of the "c:v:text" lines, sorted */
-async function textHash(c, verses) {
-	const lines = verses.map(([v, raw]) => [v, hashText(raw)]).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1))
-		.map(([v, t]) => `${c}:${v}:${t}`).join('\n');
-	const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(lines));
+const sha256 = async (text) => {
+	const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
 	return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+};
+
+/** full_align.text_hash: sha256 of the "c:v:text" lines, sorted */
+function textHash(c, verses) {
+	return sha256(verses.map(([v, raw]) => [v, hashText(raw)]).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1))
+		.map(([v, t]) => `${c}:${v}:${t}`).join('\n'));
+}
+
+/** A draft's .md: {bookName, verses: [[v, text]], headingBefore: [v], hashed: the "c:v:text" lines the
+ *  .align's "# text" is the hash of} */
+function draftMd(md) {
+	const rows = md.split(/\r\n|\n|\r/);
+	let i = 0;
+	if (rows[0]?.trim() === '---') { for (i = 1; i < rows.length && rows[i].trim() !== '---'; i++); i++; }
+	let title = null, pending = false;
+	const verses = [], headingBefore = [], hashed = [];
+	for (; i < rows.length; i++) {
+		const row = rows[i];
+		if (row.startsWith('## ')) pending = true;
+		else if (row.startsWith('# ')) title ??= row.slice(2).trim();
+		else {
+			const m = /^(\d+:(\d+)[a-z]?)\t(.*)$/.exec(row);
+			if (!m) continue;
+			hashed.push(row.replace('\t', ':'));
+			const v = parseInt(m[2], 10);
+			if (verses.length && verses[verses.length - 1][0] === v) verses[verses.length - 1][1] += ' ' + m[3].trim(); // 3a, 3b
+			else verses.push([v, m[3].trim()]);
+			if (pending) headingBefore.push(v);
+			pending = false;
+		}
+	}
+	const bookName = title ? (title.includes(',') ? title.replace(/,[^,]*$/, '') : title.replace(/\s+\d+\s*$/, '')).trim() : null;
+	return { bookName, verses, headingBefore, hashed: hashed.join('\n') };
+}
+
+// the sung text of a draft verse: >>…<< (Danish typing of »…«) as the quotation marks they stand for
+const draftSing = (t) => t.replace(/>>/g, '»').replace(/<</g, '«').replace(/\s+/g, ' ').trim();
+
+/** The .align's rows: {hash, rows: Map verse -> [main, fn]} */
+function alignRows(align) {
+	let hash = null;
+	const rows = new Map();
+	for (const l of align.split(/\r\n|\n|\r/)) {
+		if (l.startsWith('# text ')) hash = l.slice(7).trim();
+		else if (l && !l.startsWith('#')) {
+			const [v, main = '', fn = ''] = l.split('\t');
+			rows.set(parseInt(v, 10), [main, fn]);
+		}
+	}
+	return { hash, rows };
 }
 
 const chapters = new Map();
 
 /** One chapter: {input (for bookText), rows: Map verse -> [main, fn], fresh (the alignment was made
  *  from this text)} */
-function chapter(project, book, c) {
-	const key = `${project}|${book}|${c}`;
+function chapter(edition, book, c) {
+	const key = `${edition.id}|${book}|${c}`;
 	if (!chapters.has(key)) {
 		chapters.set(key, (async () => {
+			const k = (v) => `${c}:${v}`;
+			const route = edition.route.ot;
+			if (route.route === 'draft') {
+				const [md, align] = await Promise.all([get(draftFile(route, book, c, 'md'), {}), get(draftFile(route, book, c, 'align'), {})]);
+				const d = draftMd(md);
+				const { hash, rows } = alignRows(align);
+				const starts = d.headingBefore.map(k);
+				const input = {
+					verses: Object.fromEntries(d.verses.map(([v, t]) => [k(v), draftSing(t)]).filter(([, t]) => t)),
+					paragraphStarts: starts, headingBefore: starts, poetryVerses: [], name: d.bookName || book
+				};
+				return { input, rows, fresh: hash !== null && hash === await sha256(d.hashed) };
+			}
+			const project = edition.short;
 			const [txt, align] = await Promise.all([get(file(project, book, c, 'txt')), get(file(project, book, c, 'align'))]);
 			const d = draft(txt);
-			let hash = null;
-			const rows = new Map();
-			for (const l of align.split(/\r\n|\n|\r/)) {
-				if (l.startsWith('# text ')) hash = l.slice(7).trim();
-				else if (l && !l.startsWith('#')) {
-					const [v, main = '', fn = ''] = l.split('\t');
-					rows.set(parseInt(v, 10), [main, fn]);
-				}
-			}
-			const k = (v) => `${c}:${v}`;
+			const { hash, rows } = alignRows(align);
 			const input = {
 				verses: Object.fromEntries(d.verses.map(([v, raw]) => [k(v), singText(raw)]).filter(([, t]) => t)),
 				paragraphStarts: d.paragraphStarts.map(k), headingBefore: d.headingBefore.map(k), poetryVerses: d.poetryVerses.map(k),
@@ -145,7 +229,7 @@ function chapter(project, book, c) {
 }
 
 /** bookText's input for one chapter */
-export const chapterText = async (edition, book, c) => (await chapter(edition.short, book.code, c)).input;
+export const chapterText = async (edition, book, c) => (await chapter(edition, book.code, c)).input;
 
 /** The library's files, with this edition's alignment as a full-alignments layer: the main strings
  *  parallel to the source words of the book (the library's sourceWords, from part-alignments' index
@@ -154,12 +238,18 @@ export const chapterText = async (edition, book, c) => (await chapter(edition.sh
 export function withAlignment(files, edition) {
 	const layer = edition.alignment.full_layer;
 	const built = new Map();
+	// a draft: only the chapters the page has read (the song's and its neighbours'), not the whole book
+	// from GitHub; a text entered by hand: all its chapters
+	const wanted = (code, book) => (edition.draft
+		? [...chapters.keys()].filter((k) => k.startsWith(`${edition.id}|${code}|`)).map((k) => Number(k.split('|')[2])).sort((a, b) => a - b)
+		: book?.chapterList || []);
 	const build = (code) => {
-		if (!built.has(code)) {
-			built.set(code, (async () => {
-				const book = edition.books.find((b) => b.code === code);
+		const list = wanted(code, edition.books.find((b) => b.code === code));
+		const key = `${code}|${list.join(',')}`;
+		if (!built.has(key)) {
+			built.set(key, (async () => {
 				const { lexemes } = await sourceWords(files, code);
-				const got = book ? await Promise.all(book.chapterList.map(async (c) => [c, await chapter(edition.short, code, c)])) : [];
+				const got = await Promise.all(list.map(async (c) => [c, await chapter(edition, code, c)]));
 				const fresh = new Map(got.filter(([, x]) => x.fresh));
 				const pick = (i) => Object.keys(lexemes).map((ref) => {
 					const m = /^\S+ (\d+):(\d+)$/.exec(ref);
@@ -167,9 +257,9 @@ export function withAlignment(files, edition) {
 					return (ch && ch.rows.get(parseInt(m[2], 10))?.[i]) || '';
 				});
 				return { main: pick(0), fn: pick(1), stale: got.filter(([, x]) => !x.fresh).map(([c]) => c) };
-			})().catch((e) => { built.delete(code); throw e; }));
+			})().catch((e) => { built.delete(key); throw e; }));
 		}
-		return built.get(code);
+		return built.get(key);
 	};
 	const own = new RegExp(`/${layer}/([0-9A-Z]{3})_[0-9a-f]+(\\.meta)?\\.json$`);
 	return {

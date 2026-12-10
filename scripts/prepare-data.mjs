@@ -10,6 +10,8 @@
 //                           at least one edition under the studio's licence rule (src/lib/catalog.js,
 //                           run here against the catalog on cdn.bibel.wiki)
 //   version.json            which release and which manifest
+//   drafts.json             the draft texts of drafts.json: their books and chapters (scripts/drafts.mjs),
+//                           made again on every run, also when the release is already in place
 //
 // The release is the tag of the bible-song-builder dependency in package.json
 // (github:bcv-commons/bible-song-builder#vX.Y.Z), so the library and its data always agree.
@@ -21,6 +23,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { unzipSync } from 'fflate';
 import { editions as offered } from '../src/lib/catalog.js';
+import { drafts } from './drafts.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'static', 'data');
@@ -70,6 +73,7 @@ async function main() {
 	const stamp = join(OUT, 'version.json');
 	if (tag !== 'local' && existsSync(stamp) && JSON.parse(await readFile(stamp, 'utf8')).release === tag) {
 		console.log(`static/data: release ${tag} already in place`);
+		await drafts(ROOT, OUT);
 		return;
 	}
 	let config, plans;
@@ -81,8 +85,11 @@ async function main() {
 		config = await get(`${base}/config.json`);
 		plans = await get(`${base}/plans.zip`);
 	}
+	const draftList = join(OUT, 'drafts.json');
+	const keptDrafts = existsSync(draftList) ? await readFile(draftList) : null; // drafts.mjs falls back on it
 	await rm(OUT, { recursive: true, force: true });
 	await mkdir(OUT, { recursive: true });
+	if (keptDrafts) await writeFile(draftList, keptDrafts);
 	await writeFile(join(OUT, 'config.json'), config);
 	let n = 0;
 	for (const [path, bytes] of Object.entries(unzipSync(new Uint8Array(plans)))) {
@@ -128,6 +135,7 @@ async function main() {
 	}
 	const kept = await withEditions(languages, index);
 	await writeFile(join(OUT, 'languages.json'), JSON.stringify(kept.sort()));
+	await drafts(ROOT, OUT);
 	await writeFile(stamp, JSON.stringify({ release: tag, 'part-alignments': pin.revision }, null, 1));
 	console.log(`static/data: release ${tag}, ${n} plan files, ${editions} aligned editions, ${kept.length} languages`
 		+ ` (${languages.length - kept.length} left out: no edition whose licence allows songs)`);

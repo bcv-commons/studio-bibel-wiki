@@ -1,0 +1,9 @@
+{
+  "note": "Draft Bible texts offered beside a language's published editions: the Tanakh drafts of https://github.com/global-tanakh, one repository per language, CC0. The same repositories as bibel-wiki's config/drafts.toml. npm run data (scripts/drafts.mjs) lists each one's books and chapters into static/data/drafts.json; the page reads the chapters live from the repository. To add a language, add its repository here. Fields: repo (owner/name on GitHub), branch (default main).",
+  "review": "https://review.bibel.wiki/edit/{repo}/{book}/{chapter}",
+  "drafts": [
+    { "repo": "global-tanakh/gsw-be" },
+    { "repo": "global-tanakh/dan" },
+    { "repo": "global-tanakh/pfl" }
+  ]
+}

@@ -32,14 +32,16 @@ const orEmpty = (p, empty) => p.catch((e) => {
 });
 const langDir = (iso) => `${CDN}catalog/${iso[0]}/${iso}/`;
 
-/** [{iso, name, own}] of the languages with an edition the site offers (languages.json), by name */
+/** [{iso, name, own, draftOnly}] of the languages with an edition the site offers (languages.json) or a
+ *  draft (drafts.json), by name; draftOnly: the catalog has nothing for it */
 export async function languages() {
-	const [isos, names] = await Promise.all([getJson('/data/languages.json'),
-		orEmpty(getJson(`${CDN}dbt/_app/language-names.json`), { l: {} })]);
-	return isos.map((iso) => {
-		const n = names.l[iso];
+	const [isos, names, drafts] = await Promise.all([getJson('/data/languages.json'),
+		orEmpty(getJson(`${CDN}dbt/_app/language-names.json`), { l: {} }), orEmpty(getJson('/data/drafts.json'), {})]);
+	const draftNames = Object.fromEntries(Object.values(drafts).map((d) => [d.iso, [d.name, d.native]]));
+	return [...new Set([...isos, ...Object.keys(draftNames)])].map((iso) => {
+		const n = names.l[iso] || draftNames[iso];
 		const [name, own] = Array.isArray(n) ? n : [n || iso, null];
-		return { iso, name, own: own && own !== name ? own : null };
+		return { iso, name, own: own && own !== name ? own : null, draftOnly: !isos.includes(iso) };
 	}).sort((a, b) => a.name.localeCompare(b.name));
 }
 
