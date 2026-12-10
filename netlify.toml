@@ -16,8 +16,10 @@
   targetPort = 5173
   port = 8888
 
-# The release data (plans, config, alignment index) is named by version, so it can be cached long.
+# The release data (plans, config, alignment index, drafts list) keeps its address from one release to
+# the next, so a browser must ask each time whether it changed (an unchanged file is a short 304): with a
+# long max-age, a browser kept the previous release's config.json under the new code.
 [[headers]]
   for = "/data/*"
   [headers.values]
-    Cache-Control = "public, max-age=86400"
+    Cache-Control = "public, max-age=0, must-revalidate"
