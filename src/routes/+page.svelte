@@ -56,6 +56,7 @@
 		try {
 			return await fn();
 		} catch (e) {
+			console.error(e);
 			lost = offline(e);
 			error = lost
 				? 'The connection to the internet was lost, so the studio could not load what it needs. Check the connection, then try again.'

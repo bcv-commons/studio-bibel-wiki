@@ -23,7 +23,11 @@ export function getJson(url) {
 }
 
 /** Whether an error is a failed connection (fetch's TypeError), not an answer from a server */
-export const offline = (e) => e instanceof TypeError || (typeof navigator !== 'undefined' && navigator.onLine === false);
+// a failed fetch is a TypeError with the browser's own words (Chrome "Failed to fetch", Safari "Load failed",
+// Firefox "NetworkError when …", Node "fetch failed"); any other TypeError is an error in the code, not the connection
+const NET = /failed to fetch|load failed|networkerror|network error|fetch failed/i;
+export const offline = (e) => (e instanceof TypeError && NET.test(e.message || ''))
+	|| (typeof navigator !== 'undefined' && navigator.onLine === false);
 
 // a file the catalog does not have counts as empty; a lost connection is an error, not "nothing there"
 const orEmpty = (p, empty) => p.catch((e) => {
