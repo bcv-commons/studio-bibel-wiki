@@ -74,6 +74,7 @@ async function load(edition, book, read, onStatus) {
 		name: edition.short, iso: edition.iso, licence: edition.licence || edition.name,
 		compact_edition: al0.compact_edition || null, full_layer: al0.full_layer || null,
 		...(al0.index ? { index: al0.index } : {}),
+		...(edition.languageName ? { language_name: edition.languageName } : {}), // the Style line's "sung in …"
 		verse_map: al0.verse_map || '_versification_eng.json'
 	};
 	let bt;

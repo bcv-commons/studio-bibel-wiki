@@ -41,7 +41,7 @@ export async function drafts(iso) {
 			chapters: Math.max(...b.chapters), chapterList: b.chapters, aligned: true
 		}));
 		return {
-			id, short, iso, imported: true, draft: { repo: d.repo, branch: d.branch, review: d.review, word: d.draftWord },
+			id, short, iso, languageName: d.name, imported: true, draft: { repo: d.repo, branch: d.branch, review: d.review, word: d.draftWord },
 			name: `${d.native}, Tanakh draft${d.draftWord ? ` (${d.draftWord})` : ''}`,
 			licence: `CC0-1.0, a draft not yet reviewed (https://github.com/${d.repo})`, licenceKind: 'free',
 			dir: 'ltr', books, route: { ot: route, nt: route }, base: '',
