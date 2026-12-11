@@ -89,4 +89,11 @@
 	.code { flex-shrink: 0; font: 0.72rem ui-monospace, SFMono-Regular, Menlo, monospace; color: #777; padding: 0.05rem 0.35rem; border-radius: 4px; background: #f3f1ec; }
 	.meta { display: block; font-size: 0.78rem; color: #777; margin-top: 0.1rem; }
 	.none { margin: 0; padding: 1.5rem 0; text-align: center; color: #888; font-size: 0.9rem; }
+	/* on a phone: a sheet from the bottom, with cells big enough for a thumb */
+	@media (max-width: 640px) {
+		.panel { top: auto !important; left: 0 !important; right: 0; bottom: 0; transform: none !important; width: 100% !important;
+			max-height: 80vh; border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+		.scrim { background: rgb(0 0 0 / 0.35); }
+		.row { padding: 0.6rem 0.6rem; }
+	}
 </style>

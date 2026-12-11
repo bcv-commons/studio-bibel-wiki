@@ -210,11 +210,13 @@
 	<title>{book && chapter ? `${book.name} ${chapter} · ${edition.short} · ` : ''}studio.bibel.wiki</title>
 </svelte:head>
 
-<header>
+<header class:compact={chapter}>
 	<h1>studio<span>.bibel.wiki</span></h1>
-	<p>Make songs from the Bible in your language. Pick a chapter, copy its lyrics and Style into
-		<a href="https://suno.com" rel="noopener">Suno</a>, and make the song. Listen to songs at
-		<a href="https://music.bibel.wiki">music.bibel.wiki</a>.</p>
+	{#if !chapter}
+		<p>Make songs from the Bible in your language. Pick a chapter, copy its lyrics and Style into
+			<a href="https://suno.com" rel="noopener">Suno</a>, and make the song. Listen to songs at
+			<a href="https://music.bibel.wiki">music.bibel.wiki</a>.</p>
+	{/if}
 </header>
 
 {#if updated.current}
@@ -241,6 +243,25 @@
 		</section>
 	{/if}
 
+	{#if chapter}
+		<!-- the passage, in one bar that stays on top: tap a part of it to change it -->
+		<nav class="passage" aria-label="Passage">
+			<div class="ref">
+				<button class="step" aria-label="Previous chapter" disabled={at <= 0} onclick={() => chooseChapter(chapters[at - 1])}>‹</button>
+				<button class="book" aria-haspopup="dialog" disabled={!edition} onclick={(e) => openPicker('book', e)}>{book?.name || 'Book'}</button>
+				<button class="ch" aria-haspopup="dialog" aria-label="Chapter {chapter}" disabled={!book || (!chapters.length && !bookLoading)}
+					onclick={(e) => openPicker('chapter', e)}>{chapter}</button>
+				<button class="step" aria-label="Next chapter" disabled={at < 0 || at >= chapters.length - 1} onclick={() => chooseChapter(chapters[at + 1])}>›</button>
+			</div>
+			{#if !imp}
+				<div class="src">
+					<button aria-haspopup="dialog" aria-label="Language: {current?.name || ''}" disabled={!langs.length} onclick={() => (picking = true)}>{current?.name || 'Language'}</button>
+					<button aria-haspopup="dialog" aria-label="Bible: {edition?.name || ''}" title={edition?.name} disabled={!eds.length}
+						onclick={(e) => (ep = e.currentTarget.getBoundingClientRect())}>{edition?.short || 'Bible'}</button>
+				</div>
+			{/if}
+		</nav>
+	{:else}
 	<section class="pick">
 		{#if !imp}
 		<div class="field">
@@ -274,6 +295,7 @@
 			</div>
 		</div>
 	</section>
+	{/if}
 
 	{#if picking}
 		<LanguagePicker {langs} current={iso} onPick={(code) => chooseLanguage(code)} onClose={() => (picking = false)} />
@@ -305,8 +327,7 @@
 			<p class="note">This chapter's text differs from the text the alignment was made from, so each verse is one line here.</p>
 		{/if}
 		{#if parts}
-			<p class="note">This chapter is too long for one song, so it is cut into {parts.length} parts, each a song
-				of its own. Make each part in Suno with the same Style.</p>
+			<p class="note">Too long for one song: {parts.length} parts, each a song of its own with the same Style.</p>
 			<nav class="parts">
 				{#each parts as p, i (p.label)}
 					<button class:on={shown === p} onclick={() => (part = i)}>Part {p.label}<span>{p.verses[0]}–{p.verses[1]} · {p.chars} characters</span></button>
@@ -358,11 +379,25 @@
 				</header>
 				<pre dir={edition.dir}>{shown.lyrics}</pre>
 			</article>
-			<article>
-				<header><h2>Notes{parts ? `, part ${shown.label}` : ''}</h2><Copy text={styled.fix(shown.notes)} /></header>
-				<pre class="notes">{styled.fix(shown.notes)}</pre>
-			</article>
+			<details class="notes">
+				<summary>Sources and details{parts ? `, part ${shown.label}` : ''}</summary>
+				<div class="copy"><Copy text={styled.fix(shown.notes)} label="Copy the notes" /></div>
+				<pre>{styled.fix(shown.notes)}</pre>
+			</details>
 		</section>
+
+		<!-- the two copies Suno needs, always in reach (at the bottom on a phone) -->
+		<div class="actions" role="toolbar" aria-label="Copy for Suno">
+			{#if parts}
+				<span class="switch" role="group" aria-label="Part">
+					{#each parts as p, i (p.label)}
+						<button class:on={shown === p} aria-pressed={shown === p} onclick={() => (part = i)}>{p.label}</button>
+					{/each}
+				</span>
+			{/if}
+			<Copy text={styled.style} label="Copy Style" />
+			<Copy text={shown.lyrics} label={parts ? `Copy lyrics ${shown.label}` : 'Copy lyrics'} primary />
+		</div>
 	{/if}
 </main>
 
@@ -382,6 +417,7 @@
 	}
 	header, main, footer { max-width: 60rem; margin: 0 auto; padding: 0 1rem; }
 	h1 { margin: 1.5rem 0 0.25rem; font-size: 1.8rem; letter-spacing: -0.02em; }
+	header.compact h1 { margin: 0.6rem 0 0; font-size: 1.1rem; }
 	h1 span { color: #8a6d3b; font-weight: 500; }
 	a { color: #6b4f1d; }
 	.pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.75rem; margin: 1.25rem 0; }
@@ -403,7 +439,8 @@
 	.error { color: #a12; }
 	.genre { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: center; margin-top: 0.5rem; font-size: 0.9rem; }
 	.genre select, .genre input { font: inherit; padding: 0.2rem 0.4rem; border: 1px solid #ccc; border-radius: 6px; max-width: 100%; }
-	.genre select { max-width: 22rem; }
+	.genre select { max-width: 22rem; min-width: 0; }
+	.genre label { display: flex; align-items: center; gap: 0.4rem; min-width: 0; max-width: 100%; }
 	.genre input { flex: 1 1 18rem; }
 	.genre p { flex-basis: 100%; margin: 0; color: #777; font-size: 0.82rem; }
 	.update { position: sticky; top: 0; z-index: 10; margin: 0; padding: 0.5rem 1rem; background: #fff6e0; border-bottom: 1px solid #ecd9a6; font-size: 0.95rem; }
@@ -415,13 +452,54 @@
 	.parts button span { font-size: 0.78rem; color: #777; }
 	.parts button.on { background: #8a6d3b; color: #fff; }
 	.parts button.on span { color: #f3ead8; }
-	.out { display: grid; gap: 1rem; }
+	.out { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-bottom: 4.5rem; }
+	/* the passage bar: the reference large, the language and Bible small; stays on top */
+	.passage { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+		gap: 0.4rem 1rem; margin: 0.5rem -1rem 1rem; padding: 0.5rem 1rem; background: rgb(250 250 247 / 0.95);
+		backdrop-filter: blur(6px); border-bottom: 1px solid #e3e3df; }
+	.ref { display: flex; align-items: center; gap: 0.3rem; min-width: 0; }
+	.ref .book, .ref .ch { font: inherit; font-size: 1.25rem; font-weight: 650; padding: 0.2rem 0.5rem; border: 0; border-radius: 6px;
+		background: none; color: #1d1d1f; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.ref .book { min-width: 0; }
+	.ref .ch { color: #8a6d3b; }
+	.ref .book:hover:not(:disabled), .ref .ch:hover:not(:disabled) { background: #f1ead9; }
+	.ref .step { height: 2.2rem; }
+	.src { display: flex; gap: 0.4rem; min-width: 0; }
+	.src button { font: inherit; font-size: 0.85rem; padding: 0.25rem 0.7rem; border: 1px solid #d8d3c6; border-radius: 999px; background: #f6f3ea;
+		color: #3d2f12; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14rem; }
+	.src button:hover:not(:disabled) { border-color: #8a6d3b; }
+	/* the action bar: fixed at the bottom, as wide as the page */
+	.actions { position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); bottom: 0; box-sizing: border-box; width: min(60rem, 100%);
+		display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom));
+		background: rgb(255 255 255 / 0.96); backdrop-filter: blur(6px); border-top: 1px solid #e3e3df; box-shadow: 0 -6px 18px rgb(0 0 0 / 0.06); }
+	.actions :global(button) { font-size: 0.95rem; padding: 0.5rem 0.9rem; }
+	.switch { display: flex; margin-right: auto; border: 1px solid #8a6d3b; border-radius: 6px; overflow: hidden; }
+	.switch button { font: inherit; border: 0; background: #fff; color: #6b4f1d; cursor: pointer; padding: 0.5rem 0.8rem; }
+	.switch button + button { border-left: 1px solid #8a6d3b; }
+	.switch button.on { background: #8a6d3b; color: #fff; }
+	details.notes { background: #fff; border: 1px solid #e3e3df; border-radius: 8px; padding: 0.6rem 1rem; }
+	details.notes summary { cursor: pointer; font-weight: 600; color: #555; }
+	details.notes .copy { margin-top: 0.5rem; }
+	details.notes pre { font-size: 0.8rem; color: #555; }
+	@media (max-width: 640px) {
+		.passage { justify-content: center; }
+		.ref { width: 100%; justify-content: center; }
+		.ref .step:first-child { margin-right: auto; }
+		.ref .step:last-child { margin-left: auto; }
+		.src { width: 100%; justify-content: center; }
+		.actions { justify-content: stretch; }
+		.actions :global(button) { flex: 1; }
+		.switch { flex: 0 0 auto; }
+		.switch button { flex: 0 0 auto; }
+		.parts { flex-wrap: nowrap; }
+		.parts button { flex: 1 1 0; min-width: 0; }
+		.genre label, .genre select, .genre input { flex: 1 1 100%; max-width: 100%; }
+	}
 	article { background: #fff; border: 1px solid #e3e3df; border-radius: 8px; padding: 0.75rem 1rem; }
 	article header { display: flex; align-items: center; gap: 0.75rem; padding: 0; margin: 0; max-width: none; }
 	article h2 { font-size: 1rem; margin: 0; flex: 1; }
 	article header span { font-size: 0.85rem; color: #666; }
 	article header span.over { color: #a12; }
 	pre { white-space: pre-wrap; font: inherit; margin: 0.5rem 0 0; }
-	pre.notes { font-size: 0.85rem; color: #444; }
 	footer { margin: 2rem auto; font-size: 0.85rem; color: #666; }
 </style>

@@ -121,4 +121,14 @@
 	.cell.current { box-shadow: inset 0 0 0 2px #c9a227; }
 	.cell.active { background: #8a6d3b; color: #fff; }
 	.empty { margin: 0; padding: 2rem 0; text-align: center; color: #888; font-size: 0.9rem; }
+	/* on a phone: a sheet from the bottom, with cells big enough for a thumb */
+	@media (max-width: 640px) {
+		.panel { top: auto !important; left: 0 !important; right: 0; bottom: 0; transform: none !important; width: 100% !important;
+			max-height: 80vh; border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+		.scrim { background: rgb(0 0 0 / 0.35); }
+		.grid { grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: 0.4rem; }
+		.grid.numbers { grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr)); }
+		.cell { font-size: 0.85rem; }
+		.numbers .cell { font-size: 0.9rem; }
+	}
 </style>

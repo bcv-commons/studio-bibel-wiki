@@ -132,4 +132,10 @@
 	.iso { flex-shrink: 0; font: 0.75rem ui-monospace, SFMono-Regular, Menlo, monospace; color: #777; padding: 0.1rem 0.4rem; border-radius: 4px; background: #f3f1ec; }
 	.none { margin: 0; padding: 0.4rem 1rem 1rem; color: #777; font-size: 0.9rem; }
 	mark { background: #ecd9a6; color: inherit; border-radius: 2px; padding: 0 1px; }
+	/* on a phone: a sheet from the bottom */
+	@media (max-width: 640px) {
+		.backdrop { align-items: flex-end; padding: 0; }
+		.dialog { max-width: none; max-height: 85vh; border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+		.results button { padding: 0.65rem 0.6rem; }
+	}
 </style>

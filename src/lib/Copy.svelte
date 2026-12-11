@@ -1,7 +1,12 @@
 <script>
-	// A button that copies text to the clipboard, and says so.
-	let { text } = $props();
+	// A button that copies text to the clipboard, and says so. label: its text ("Copy Style"); primary: the
+	// filled look, for the action bar's main button.
+	let { text, label = 'Copy', primary = false } = $props();
 	let done = $state(false);
+	$effect(() => {
+		text; // other text (another part): not copied yet
+		done = false;
+	});
 
 	async function copy() {
 		await navigator.clipboard.writeText(text);
@@ -10,7 +15,7 @@
 	}
 </script>
 
-<button onclick={copy}>{done ? 'Copied' : 'Copy'}</button>
+<button class:primary class:done onclick={copy}>{done ? 'Copied ✓' : label}</button>
 
 <style>
 	button {
@@ -22,6 +27,10 @@
 		background: #fff;
 		color: #6b4f1d;
 		cursor: pointer;
+		white-space: nowrap;
 	}
 	button:hover { background: #f6efe2; }
+	button.primary { background: #8a6d3b; color: #fff; }
+	button.primary:hover { background: #75592c; }
+	button.done { background: #2f7a3e; border-color: #2f7a3e; color: #fff; }
 </style>
