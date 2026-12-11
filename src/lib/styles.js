@@ -1,15 +1,17 @@
 // The studio's own genres and lead voices for the Style line: the user picks a genre (or types their own), and
 // it takes the place of the book's genre between "sung in <language>" and the chapter's mood words, which stay
 // the library's. Each is plain text for Suno (in English, which Suno reads best), editable once picked. The
-// choices, and the last chapter opened, are kept in the browser (localStorage), not in the address.
+// choices, and the last chapter opened, are kept in the browser (localStorage), not in the address. A "<n> BPM"
+// is changed by the chapter's tempo, as the library changes the book's (song.js atTempo). No words that make
+// Suno whisper (soft, intimate, sparse, storytelling: bible-song-builder 0.5.6).
 
 /** [label, genre text], for every language */
 export const GENRES = [
-	['Folk ballad', 'acoustic folk ballad, 90 BPM, fingerpicked guitar, soft strings, storytelling'],
+	['Folk ballad', 'acoustic folk ballad, 90 BPM, fingerpicked guitar, strings'],
 	['Hymn', 'hymn, 72 BPM, piano and warm choir pads'],
 	['Choir', 'choral, 76 BPM, mixed choir, rich harmonies, organ'],
 	["Children's choir", "children's choir, 100 BPM, bright piano, simple joyful melody"],
-	['Choir of angels', 'ethereal choir, 64 BPM, soaring sopranos, harp, shimmering strings, cathedral reverb'],
+	['Choir of angels', 'angelic choir, 64 BPM, soaring sopranos, harp, strings, cathedral reverb'],
 	['Gregorian chant', 'gregorian chant, monophonic male choir, free rhythm, cathedral reverb'],
 	['Praise', 'contemporary worship, 72 BPM, piano, ambient pads, building drums, congregational'],
 	['Gospel', 'gospel, 84 BPM, Hammond organ, piano, hand claps'],

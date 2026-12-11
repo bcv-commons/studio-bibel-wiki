@@ -111,7 +111,7 @@ const pad = (n) => String(n).padStart(3, '0');
  *  speaker the chapter does not name points to the chapter of the book that does; that chapter is
  *  fetched too and the song made again from both, so it is the one the whole book would give. */
 export async function song(prep, book, chapter, onStatus = () => {}) {
-	const first = pieces(prep, credit(prep, await project(prep, book, chapter)));
+	const first = pieces(credit(prep, await project(prep, book, chapter)));
 	if (!prep.perChapter) return first;
 	const named = new Set();
 	for (const s of first.data?.sections || []) {
@@ -124,30 +124,21 @@ export async function song(prep, book, chapter, onStatus = () => {}) {
 	for (const c of named) if (!prep.chapters.includes(c)) named.delete(c); // a chapter the edition does not have
 	if (!named.size) return first;
 	const both = await prepare(prep.edition, book, [chapter, ...named], onStatus);
-	return pieces(both, credit(both, await project(both, book, chapter)));
+	return pieces(credit(both, await project(both, book, chapter)));
 }
 
-/** res with styleParts {language, genre, mood, suffix, fixed}: the pieces of its Style line, so the studio can
- *  put its own genre in place of the book's. From the library's style_parts when it gives them; until then
- *  cut from the line, which the library joins as language + genre (+ ", " + mood) + suffix (profileFor,
- *  chapterStyle). A line of another shape (set by hand in the library's config) is kept whole as fixed. */
-function pieces(prep, res) {
-	res = { ...res, voiced: voiced(res) };
-	if (res.style_parts) return { ...res, styleParts: res.style_parts };
-	const pr = prep.ctx.profile;
-	const language = pr.language.replace(/,\s*$/, '');
-	let s = res.style;
-	const suffix = pr.suffix && s.endsWith(pr.suffix) ? pr.suffix : '';
-	if (suffix) s = s.slice(0, -suffix.length);
-	const head = pr.language + pr.base_style;
-	let parts = { language, genre: '', mood: '', suffix, fixed: res.style };
-	if (s.startsWith(head)) {
-		const rest = s.slice(head.length);
-		if (!res.own_style) parts = { language, genre: pr.base_style + rest, mood: '', suffix, fixed: null }; // rest: the profile's feel
-		else if (rest.startsWith(', ')) parts = { language, genre: pr.base_style, mood: rest.slice(2), suffix, fixed: null };
-	}
-	return { ...res, styleParts: parts };
+/** res with styleParts {language, genre, mood, suffix, tempo, fixed}: the pieces of its Style line (the
+ *  library's style_parts, 0.5.6+), so the studio can put its own genre in place of the book's, and voiced */
+function pieces(res) {
+	return { ...res, voiced: voiced(res), styleParts: res.style_parts || null };
 }
+
+/** Python's round(), as the library's: halves go to the even number */
+const roundEven = (x) => { const f = Math.floor(x), d = x - f; return d > 0.5 || (d === 0.5 && f % 2) ? f + 1 : f; };
+
+/** A genre at the chapter's tempo: each "<n> BPM" changed by percent, as the library does to the book's */
+export const atTempo = (genre, percent) => (percent
+	? genre.replace(/\b(\d+) BPM\b/g, (_, n) => `${roundEven(Number(n) * (100 + percent) / 100)} BPM`) : genre);
 
 /** The chapter's lyrics (any part) have voices of their own: a speaker's tag for a man or a woman
  *  ([Male Vocal], [Female Vocal], [Deep Male Vocal], [Female Choir], from the profile's tags) */
@@ -165,9 +156,11 @@ export function withGenre(res, genre, voice = '') {
 	const p = res.styleParts;
 	if (res.voiced) voice = '';
 	if ((!genre && !voice) || !p || p.fixed) return { style: res.style, fix: (notes) => notes };
-	const style = [p.language, genre || p.genre, voice, p.mood].filter(Boolean).join(', ') + p.suffix;
+	const own = genre ? atTempo(genre, p.tempo) : p.genre;
+	const style = [p.language, own, voice, p.mood].filter(Boolean).join(', ') + p.suffix;
 	const m = res.data?.mood;
-	const line = 'Style: ' + (genre ? `the genre "${genre}", chosen in the studio` : `the book's genre "${p.genre}"`)
+	const pace = genre && p.tempo && own !== genre ? ` (at the chapter's tempo, ${p.tempo > 0 ? '+' : ''}${p.tempo} %)` : '';
+	const line = 'Style: ' + (genre ? `the genre "${own}", chosen in the studio${pace}` : `the book's genre "${p.genre}"`)
 		+ (voice ? `; "${voice}", chosen in the studio` : '')
 		+ (p.mood && m ? `; this chapter's mood ${m.mood || 'instruments'} (+ "${p.mood}"), from ${m.basis}: ${m.evidence}` : '')
 		+ (p.language ? `; "${p.language}"` : '') + '.';
