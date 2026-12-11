@@ -4,6 +4,7 @@
 	// built here in the browser, just in time. The choice is kept in the address (?lang=&ed=&book=&ch=).
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { updated } from '$app/state'; // true once a newer deploy of the site is out
 	import { editions as loadEditions, languages as loadLanguages, offline } from '#lib/catalog.js';
 	import { prepare, song } from '#lib/song.js';
 	import { drafts as loadDrafts, edition as importedEdition, projects as loadProjects } from '#lib/imported.js';
@@ -195,6 +196,11 @@
 		<a href="https://music.bibel.wiki">music.bibel.wiki</a>.</p>
 </header>
 
+{#if updated.current}
+	<p class="update" role="status">A new version of the studio is out.
+		<button onclick={() => location.reload()}>Reload</button> to use it: your choice stays.</p>
+{/if}
+
 <main>
 	{#if imps.length}
 		<nav class="byhand" aria-label="Texts entered by hand">
@@ -342,6 +348,8 @@
 	.imported .small { font-size: 0.85rem; color: #555; }
 	.status { color: #555; }
 	.error { color: #a12; }
+	.update { position: sticky; top: 0; z-index: 10; margin: 0; padding: 0.5rem 1rem; background: #fff6e0; border-bottom: 1px solid #ecd9a6; font-size: 0.95rem; }
+	.update button { font: inherit; padding: 0.15rem 0.7rem; border: 1px solid #8a6d3b; border-radius: 6px; background: #8a6d3b; color: #fff; cursor: pointer; }
 	.again { font: inherit; font-size: 0.9rem; padding: 0.2rem 0.7rem; border: 1px solid #a12; border-radius: 6px; background: #fff; color: #a12; cursor: pointer; }
 	.note { background: #fff6e0; border: 1px solid #ecd9a6; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.9rem; }
 	.parts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
