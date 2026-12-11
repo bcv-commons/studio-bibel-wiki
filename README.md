@@ -1,7 +1,7 @@
 # studio.bibel.wiki
 
 Make songs from the Bible in your language. Pick a language, a Bible, a book and a chapter, and the studio writes the
-chapter's **lyrics**, a **Style** line and **notes**, ready to copy into [Suno](https://suno.com) (other music services
+chapter's **lyrics**, its **Styles** and **notes**, ready to copy into [Suno](https://suno.com) (other music services
 later). The finished songs are for [music.bibel.wiki](https://music.bibel.wiki), where people listen; this is where
 they are made.
 
@@ -10,6 +10,29 @@ mood of each section come from the Hebrew and Greek, through the
 [bcv-commons](https://huggingface.co/bcv-commons) data and its word alignments, by the
 [bible-song-builder](https://github.com/bcv-commons/bible-song-builder) library. Each song's notes give its sources
 and licences.
+
+## The page
+
+Made for phones first; light or dark as the device is set, with bibel.wiki's gold.
+
+- **The passage** (language, Bible, book, chapter) is chosen in panels that open as sheets from the bottom on a
+  phone. Once a chapter is open, the passage stays in a bar at the top: tap a part of it to change it, ‹ › for the
+  chapter before or after. Language, Bible, book and chapter are in the address (`?lang=fin&ed=d-FIN38CB&book=JHN&ch=19`),
+  so a link opens the same song; the page also keeps the last one and opens there when it is started without one.
+- **In Suno's order and with its names:** **Lyrics**, the text as a sheet with each voice in its colour (what is
+  copied is the plain text with its tags), then **Styles**. A bar at the bottom holds "Copy Styles" and "Copy lyrics".
+- **Too long for one song** (over 3,500 characters), a chapter comes in parts, A, B, …, each a song of its own with
+  the same Styles; the bottom bar switches between them.
+- **Advanced** (folded; its summary says what is chosen): the **genre** and the **narrator**.
+  - The genre replaces the book's in the Styles: one of the studio's list (`src/lib/styles.js`, a few in the
+    language's own tradition first, for some languages) or one typed in, which is kept on the list. The rest of the
+    Styles stays the library's: "sung in <language>" and the chapter's mood words, and the genre's BPM is changed by
+    the chapter's tempo (−15 % for a quiet chapter, say; `src/lib/song.js`).
+  - The narrator, male or female, is handed to the library, which tags the narrator's lines with it
+    (`[Female Lead Vocal]`); the other voices (Jesus, a woman, the people) keep their own tags.
+  - Both are kept in the browser (`localStorage`), not in the address: a link gives the song as the book has it.
+- **Sources and details** (folded): the song's notes, its sources and licences.
+- **A new version of the site:** a tab left open notices it (on focus, and every 15 minutes) and offers a reload.
 
 ## How it works
 
