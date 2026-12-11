@@ -328,12 +328,14 @@
 								{/if}
 							</select>
 						</label>
-						<select value={voice} onchange={(e) => saveVoice((voice = e.currentTarget.value))} aria-label="Lead voice">
+						<select value={result.voiced ? '' : voice} onchange={(e) => saveVoice((voice = e.currentTarget.value))} aria-label="Lead voice"
+							disabled={result.voiced} title={result.voiced ? 'This chapter has voices of its own in the lyrics' : ''}>
 							{#each VOICES as [label, words] (label)}<option value={words}>{label}</option>{/each}
 						</select>
 						<input value={genre} placeholder="or type your own: genre, tempo, instruments"
 							onchange={(e) => setGenre(e.currentTarget.value)} aria-label="Your own genre" />
-						<p>Only the genre and voice are yours: {result.styleParts.language ? `“${result.styleParts.language}” and ` : ''}the
+						<p>{#if result.voiced}This chapter's lyrics have voices of their own (a man, a woman), so no lead voice is added.{' '}
+							{/if}Only the genre and voice are yours: {result.styleParts.language ? `“${result.styleParts.language}” and ` : ''}the
 							chapter's mood{result.styleParts.mood ? ` (“${result.styleParts.mood}”)` : ' (none in this chapter)'}
 							{result.styleParts.language ? 'stay as they are' : 'stays as it is'}. Kept in this browser for every chapter.</p>
 					</div>

@@ -132,6 +132,7 @@ export async function song(prep, book, chapter, onStatus = () => {}) {
  *  cut from the line, which the library joins as language + genre (+ ", " + mood) + suffix (profileFor,
  *  chapterStyle). A line of another shape (set by hand in the library's config) is kept whole as fixed. */
 function pieces(prep, res) {
+	res = { ...res, voiced: voiced(res) };
 	if (res.style_parts) return { ...res, styleParts: res.style_parts };
 	const pr = prep.ctx.profile;
 	const language = pr.language.replace(/,\s*$/, '');
@@ -148,10 +149,21 @@ function pieces(prep, res) {
 	return { ...res, styleParts: parts };
 }
 
-/** The Style line with the user's genre (genre: '' for the book's own) and lead voice words ('' for none),
- *  and the notes' Style line to match */
+/** The chapter's lyrics (any part) have voices of their own: a speaker's tag for a man or a woman
+ *  ([Male Vocal], [Female Vocal], [Deep Male Vocal], [Female Choir], from the profile's tags) */
+function voiced(res) {
+	const tags = res.data?.profile?.tags || {};
+	const own = ['male', 'female', 'divine', 'female_group'].map((k) => tags[k]).filter(Boolean);
+	const texts = [res.lyrics, ...(res.parts || []).map((p) => p.lyrics)];
+	return own.some((t) => texts.some((x) => x.includes(t)));
+}
+
+/** The Style line with the user's genre (genre: '' for the book's own) and lead voice words ('' for none,
+ *  and left out when the lyrics have voices of their own, which the Style must not override), and the notes'
+ *  Style line to match */
 export function withGenre(res, genre, voice = '') {
 	const p = res.styleParts;
+	if (res.voiced) voice = '';
 	if ((!genre && !voice) || !p || p.fixed) return { style: res.style, fix: (notes) => notes };
 	const style = [p.language, genre || p.genre, voice, p.mood].filter(Boolean).join(', ') + p.suffix;
 	const m = res.data?.mood;
