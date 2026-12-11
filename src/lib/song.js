@@ -111,7 +111,7 @@ const pad = (n) => String(n).padStart(3, '0');
  *  speaker the chapter does not name points to the chapter of the book that does; that chapter is
  *  fetched too and the song made again from both, so it is the one the whole book would give. */
 export async function song(prep, book, chapter, onStatus = () => {}) {
-	const first = credit(prep, await project(prep, book, chapter));
+	const first = pieces(prep, credit(prep, await project(prep, book, chapter)));
 	if (!prep.perChapter) return first;
 	const named = new Set();
 	for (const s of first.data?.sections || []) {
@@ -124,7 +124,42 @@ export async function song(prep, book, chapter, onStatus = () => {}) {
 	for (const c of named) if (!prep.chapters.includes(c)) named.delete(c); // a chapter the edition does not have
 	if (!named.size) return first;
 	const both = await prepare(prep.edition, book, [chapter, ...named], onStatus);
-	return credit(both, await project(both, book, chapter));
+	return pieces(both, credit(both, await project(both, book, chapter)));
+}
+
+/** res with styleParts {language, genre, mood, suffix, fixed}: the pieces of its Style line, so the studio can
+ *  put its own genre in place of the book's. From the library's style_parts when it gives them; until then
+ *  cut from the line, which the library joins as language + genre (+ ", " + mood) + suffix (profileFor,
+ *  chapterStyle). A line of another shape (set by hand in the library's config) is kept whole as fixed. */
+function pieces(prep, res) {
+	if (res.style_parts) return { ...res, styleParts: res.style_parts };
+	const pr = prep.ctx.profile;
+	const language = pr.language.replace(/,\s*$/, '');
+	let s = res.style;
+	const suffix = pr.suffix && s.endsWith(pr.suffix) ? pr.suffix : '';
+	if (suffix) s = s.slice(0, -suffix.length);
+	const head = pr.language + pr.base_style;
+	let parts = { language, genre: '', mood: '', suffix, fixed: res.style };
+	if (s.startsWith(head)) {
+		const rest = s.slice(head.length);
+		if (!res.own_style) parts = { language, genre: pr.base_style + rest, mood: '', suffix, fixed: null }; // rest: the profile's feel
+		else if (rest.startsWith(', ')) parts = { language, genre: pr.base_style, mood: rest.slice(2), suffix, fixed: null };
+	}
+	return { ...res, styleParts: parts };
+}
+
+/** The Style line with the user's genre (genre: '' for the book's own) and lead voice words ('' for none),
+ *  and the notes' Style line to match */
+export function withGenre(res, genre, voice = '') {
+	const p = res.styleParts;
+	if ((!genre && !voice) || !p || p.fixed) return { style: res.style, fix: (notes) => notes };
+	const style = [p.language, genre || p.genre, voice, p.mood].filter(Boolean).join(', ') + p.suffix;
+	const m = res.data?.mood;
+	const line = 'Style: ' + (genre ? `the genre "${genre}", chosen in the studio` : `the book's genre "${p.genre}"`)
+		+ (voice ? `; "${voice}", chosen in the studio` : '')
+		+ (p.mood && m ? `; this chapter's mood ${m.mood || 'instruments'} (+ "${p.mood}"), from ${m.basis}: ${m.evidence}` : '')
+		+ (p.language ? `; "${p.language}"` : '') + '.';
+	return { style, fix: (notes) => notes.split('\n').map((l) => (l.startsWith('Style: ') ? line : l)).join('\n') };
 }
 
 /** A draft or a text entered by hand: its alignment came with it, not from a bcv-commons layer */

@@ -6,7 +6,8 @@
 	import { goto } from '$app/navigation';
 	import { updated } from '$app/state'; // true once a newer deploy of the site is out
 	import { editions as loadEditions, languages as loadLanguages, offline } from '#lib/catalog.js';
-	import { prepare, song } from '#lib/song.js';
+	import { prepare, song, withGenre } from '#lib/song.js';
+	import { GENRES, LOCAL, VOICES, lastPlace, ownGenres, saveGenre, savedGenre, savePlace, saveVoice, savedVoice } from '#lib/styles.js';
 	import { drafts as loadDrafts, edition as importedEdition, projects as loadProjects } from '#lib/imported.js';
 	import Copy from '#lib/Copy.svelte';
 	import LanguagePicker from '#lib/LanguagePicker.svelte';
@@ -39,6 +40,15 @@
 	const current = $derived(langs.find((l) => l.iso === iso) || null);
 	const book = $derived(edition?.books.find((b) => b.code === bookCode) || null);
 	const maxChars = 5000;
+	let genre = $state(savedGenre()); // the Style's genre chosen here ('' = the book's own), kept in the browser
+	let own = $state(ownGenres());
+	let voice = $state(savedVoice()); // the lead voice's Style words ('' = any)
+	const styled = $derived(result ? withGenre(result, genre, voice) : null); // {style, fix(notes)}
+
+	function setGenre(text) {
+		own = saveGenre(text, iso);
+		genre = text.trim();
+	}
 
 	function remember() {
 		const q = new URLSearchParams();
@@ -47,6 +57,7 @@
 		if (edId) q.set('ed', edId.replace(/^([a-z]):/, '$1-')); // d:FIN38CB as d-FIN38CB: no %3A in the link
 		if (bookCode) q.set('book', bookCode);
 		if (chapter) q.set('ch', String(chapter));
+		if (iso) savePlace(q.toString()); // opened again with no address: back here
 		goto(`?${q}`, { replace: true, reset: false });
 	}
 
@@ -175,7 +186,8 @@
 	}
 
 	onMount(() => {
-		const q = new URLSearchParams(location.search);
+		// a link's own address wins; the bare studio opens at the last place
+		const q = new URLSearchParams(location.search.length > 1 ? location.search : lastPlace());
 		restore({ imp: q.get('imp'), lang: q.get('lang'), ed: q.get('ed')?.replace(/^([a-z])-/, '$1:'), book: q.get('book'), ch: Number(q.get('ch')) || 0 });
 	});
 
@@ -294,8 +306,38 @@
 		{/if}
 		<section class="out">
 			<article>
-				<header><h2>Style</h2><Copy text={result.style} /></header>
-				<pre class="style">{result.style}</pre>
+				<header><h2>Style</h2><Copy text={styled.style} /></header>
+				<pre class="style">{styled.style}</pre>
+				{#if result.styleParts && !result.styleParts.fixed}
+					<div class="genre">
+						<label>Music
+							<select value={genre} onchange={(e) => setGenre(e.currentTarget.value)}>
+								<option value="">The book's own: {result.styleParts.genre}</option>
+								{#if LOCAL[iso]}
+									<optgroup label={current?.name || iso}>
+										{#each LOCAL[iso] as [label, text] (label)}<option value={text}>{label}</option>{/each}
+									</optgroup>
+								{/if}
+								<optgroup label="Genres">
+									{#each GENRES as [label, text] (label)}<option value={text}>{label}</option>{/each}
+								</optgroup>
+								{#if own.length}
+									<optgroup label="Your own">
+										{#each own as text (text)}<option value={text}>{text}</option>{/each}
+									</optgroup>
+								{/if}
+							</select>
+						</label>
+						<select value={voice} onchange={(e) => saveVoice((voice = e.currentTarget.value))} aria-label="Lead voice">
+							{#each VOICES as [label, words] (label)}<option value={words}>{label}</option>{/each}
+						</select>
+						<input value={genre} placeholder="or type your own: genre, tempo, instruments"
+							onchange={(e) => setGenre(e.currentTarget.value)} aria-label="Your own genre" />
+						<p>Only the genre and voice are yours: {result.styleParts.language ? `“${result.styleParts.language}” and ` : ''}the
+							chapter's mood{result.styleParts.mood ? ` (“${result.styleParts.mood}”)` : ' (none in this chapter)'}
+							{result.styleParts.language ? 'stay as they are' : 'stays as it is'}. Kept in this browser for every chapter.</p>
+					</div>
+				{/if}
 			</article>
 			<article>
 				<header>
@@ -306,8 +348,8 @@
 				<pre dir={edition.dir}>{shown.lyrics}</pre>
 			</article>
 			<article>
-				<header><h2>Notes{parts ? `, part ${shown.label}` : ''}</h2><Copy text={shown.notes} /></header>
-				<pre class="notes">{shown.notes}</pre>
+				<header><h2>Notes{parts ? `, part ${shown.label}` : ''}</h2><Copy text={styled.fix(shown.notes)} /></header>
+				<pre class="notes">{styled.fix(shown.notes)}</pre>
 			</article>
 		</section>
 	{/if}
@@ -348,6 +390,11 @@
 	.imported .small { font-size: 0.85rem; color: #555; }
 	.status { color: #555; }
 	.error { color: #a12; }
+	.genre { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: center; margin-top: 0.5rem; font-size: 0.9rem; }
+	.genre select, .genre input { font: inherit; padding: 0.2rem 0.4rem; border: 1px solid #ccc; border-radius: 6px; max-width: 100%; }
+	.genre select { max-width: 22rem; }
+	.genre input { flex: 1 1 18rem; }
+	.genre p { flex-basis: 100%; margin: 0; color: #777; font-size: 0.82rem; }
 	.update { position: sticky; top: 0; z-index: 10; margin: 0; padding: 0.5rem 1rem; background: #fff6e0; border-bottom: 1px solid #ecd9a6; font-size: 0.95rem; }
 	.update button { font: inherit; padding: 0.15rem 0.7rem; border: 1px solid #8a6d3b; border-radius: 6px; background: #8a6d3b; color: #fff; cursor: pointer; }
 	.again { font: inherit; font-size: 0.9rem; padding: 0.2rem 0.7rem; border: 1px solid #a12; border-radius: 6px; background: #fff; color: #a12; cursor: pointer; }
