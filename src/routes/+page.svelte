@@ -10,6 +10,7 @@
 	import { GENRES, LOCAL, VOICES, lastPlace, ownGenres, saveGenre, saveLead, savedGenre, savedLead, savePlace } from '#lib/styles.js';
 	import { drafts as loadDrafts, edition as importedEdition, projects as loadProjects } from '#lib/imported.js';
 	import Copy from '#lib/Copy.svelte';
+	import Lyrics from '#lib/Lyrics.svelte';
 	import LanguagePicker from '#lib/LanguagePicker.svelte';
 	import BookPicker from '#lib/BookPicker.svelte';
 	import EditionPicker from '#lib/EditionPicker.svelte';
@@ -53,6 +54,17 @@
 		if (chapter) await chooseChapter(chapter);
 		part = keep;
 	}
+
+	// the genre chips: scroll the row (one row to swipe, on a phone) so the chosen one is in sight
+	let chipRow = $state(null);
+	$effect(() => {
+		genre;
+		const on = chipRow?.querySelector('.on');
+		if (on && chipRow.scrollWidth > chipRow.clientWidth) {
+			const l = on.offsetLeft - chipRow.offsetLeft, r = l + on.offsetWidth;
+			if (l < chipRow.scrollLeft || r > chipRow.scrollLeft + chipRow.clientWidth) chipRow.scrollLeft = l - 16;
+		}
+	});
 
 	function setGenre(text) {
 		own = saveGenre(text, iso);
@@ -335,40 +347,32 @@
 			</nav>
 		{/if}
 		<section class="out">
-			<article>
-				<header><h2>Style</h2><Copy text={styled.style} /></header>
+			<article class="sound">
+				<header><h2>Sound</h2><Copy text={styled.style} label="Copy Style" /></header>
+				{#if result.styleParts && !result.styleParts.fixed}
+					<div class="chips" role="radiogroup" aria-label="Genre" bind:this={chipRow}>
+						<button role="radio" aria-checked={!genre} class:on={!genre} title={result.styleParts.genre} onclick={() => setGenre('')}>The book's</button>
+						{#each [...(LOCAL[iso] || []), ...GENRES] as [label, text] (label)}
+							<button role="radio" aria-checked={genre === text} class:on={genre === text} title={text} onclick={() => setGenre(text)}>{label}</button>
+						{/each}
+						{#each own as text (text)}
+							<button role="radio" aria-checked={genre === text} class:on={genre === text} class="mine" title={text} onclick={() => setGenre(text)}>{text}</button>
+						{/each}
+					</div>
+					<input class="owngenre" value={genre} placeholder="Or your own: genre, tempo, instruments"
+						onchange={(e) => setGenre(e.currentTarget.value)} aria-label="Your own genre" />
+				{/if}
+				<div class="voices" role="radiogroup" aria-label="The narrator's voice">
+					<span>Narrator</span>
+					{#each VOICES as [label, value] (label)}
+						<button role="radio" aria-checked={lead === value} class:on={lead === value} onclick={() => setLead(value)}>{label}</button>
+					{/each}
+				</div>
 				<pre class="style">{styled.style}</pre>
 				{#if result.styleParts && !result.styleParts.fixed}
-					<div class="genre">
-						<label>Music
-							<select value={genre} onchange={(e) => setGenre(e.currentTarget.value)}>
-								<option value="">The book's own: {result.styleParts.genre}</option>
-								{#if LOCAL[iso]}
-									<optgroup label={current?.name || iso}>
-										{#each LOCAL[iso] as [label, text] (label)}<option value={text}>{label}</option>{/each}
-									</optgroup>
-								{/if}
-								<optgroup label="Genres">
-									{#each GENRES as [label, text] (label)}<option value={text}>{label}</option>{/each}
-								</optgroup>
-								{#if own.length}
-									<optgroup label="Your own">
-										{#each own as text (text)}<option value={text}>{text}</option>{/each}
-									</optgroup>
-								{/if}
-							</select>
-						</label>
-						<select value={lead} onchange={(e) => setLead(e.currentTarget.value)} aria-label="The narrator's voice"
-							title="The narrator's voice, tagged in the lyrics; the speakers keep their own">
-							{#each VOICES as [label, value] (label)}<option value={value}>{label}</option>{/each}
-						</select>
-						<input value={genre} placeholder="or type your own: genre, tempo, instruments"
-							onchange={(e) => setGenre(e.currentTarget.value)} aria-label="Your own genre" />
-						<p>Your genre replaces the book's; {result.styleParts.language ? `“${result.styleParts.language}” and ` : ''}the
-							chapter's mood{result.styleParts.mood ? ` (“${result.styleParts.mood}”)` : ' (none in this chapter)'}
-							{result.styleParts.language ? 'stay' : 'stays'}. The voice is the narrator's, tagged in the lyrics; the
-							speakers keep their own. Kept in this browser for every chapter.</p>
-					</div>
+					<p class="hint">Your genre replaces the book's; {result.styleParts.language ? `“${result.styleParts.language}” and ` : ''}the
+						chapter's mood{result.styleParts.mood ? ` (“${result.styleParts.mood}”)` : ''} {result.styleParts.language ? 'stay' : 'stays'}.
+						The narrator's voice is tagged in the lyrics; the speakers keep their own. Kept in this browser.</p>
 				{/if}
 			</article>
 			<article>
@@ -377,7 +381,7 @@
 					<span class:over={shown.chars > maxChars}>{shown.chars} characters{shown.chars > maxChars ? `, over Suno's ${maxChars}` : ''}</span>
 					<Copy text={shown.lyrics} />
 				</header>
-				<pre dir={edition.dir}>{shown.lyrics}</pre>
+				<Lyrics text={shown.lyrics} tags={result.data?.profile?.tags} dir={edition.dir} />
 			</article>
 			<details class="notes">
 				<summary>Sources and details{parts ? `, part ${shown.label}` : ''}</summary>
@@ -437,12 +441,19 @@
 	.imported .small { font-size: 0.85rem; color: #555; }
 	.status { color: #555; }
 	.error { color: #a12; }
-	.genre { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: center; margin-top: 0.5rem; font-size: 0.9rem; }
-	.genre select, .genre input { font: inherit; padding: 0.2rem 0.4rem; border: 1px solid #ccc; border-radius: 6px; max-width: 100%; }
-	.genre select { max-width: 22rem; min-width: 0; }
-	.genre label { display: flex; align-items: center; gap: 0.4rem; min-width: 0; max-width: 100%; }
-	.genre input { flex: 1 1 18rem; }
-	.genre p { flex-basis: 100%; margin: 0; color: #777; font-size: 0.82rem; }
+	.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
+	.chips button, .voices button { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.75rem; border: 1px solid #d8d3c6; border-radius: 999px;
+		background: #f6f3ea; color: #3d2f12; cursor: pointer; white-space: nowrap; }
+	.chips button:hover, .voices button:hover { border-color: #8a6d3b; }
+	.chips button.on, .voices button.on { background: #8a6d3b; border-color: #8a6d3b; color: #fff; }
+	.chips button.mine { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; font-style: italic; }
+	.owngenre { box-sizing: border-box; width: 100%; margin-top: 0.5rem; font: inherit; font-size: 0.9rem; padding: 0.4rem 0.6rem;
+		border: 1px solid #d8d3c6; border-radius: 6px; }
+	.owngenre:focus { outline: 2px solid #8a6d3b; border-color: #8a6d3b; }
+	.voices { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; font-size: 0.85rem; color: #555; }
+	.voices span { margin-right: 0.2rem; }
+	pre.style { margin-top: 0.75rem; padding: 0.55rem 0.75rem; border-radius: 6px; background: #f6f3ea; font-size: 0.95rem; }
+	.hint { margin: 0.4rem 0 0; color: #888; font-size: 0.8rem; }
 	.update { position: sticky; top: 0; z-index: 10; margin: 0; padding: 0.5rem 1rem; background: #fff6e0; border-bottom: 1px solid #ecd9a6; font-size: 0.95rem; }
 	.update button { font: inherit; padding: 0.15rem 0.7rem; border: 1px solid #8a6d3b; border-radius: 6px; background: #8a6d3b; color: #fff; cursor: pointer; }
 	.again { font: inherit; font-size: 0.9rem; padding: 0.2rem 0.7rem; border: 1px solid #a12; border-radius: 6px; background: #fff; color: #a12; cursor: pointer; }
@@ -493,7 +504,9 @@
 		.switch button { flex: 0 0 auto; }
 		.parts { flex-wrap: nowrap; }
 		.parts button { flex: 1 1 0; min-width: 0; }
-		.genre label, .genre select, .genre input { flex: 1 1 100%; max-width: 100%; }
+		/* the genres in one row to swipe, a little past the card's edge */
+		.chips { flex-wrap: nowrap; overflow-x: auto; margin-left: -1rem; margin-right: -1rem; padding: 0 1rem 0.2rem; scrollbar-width: none; }
+		.chips::-webkit-scrollbar { display: none; }
 	}
 	article { background: #fff; border: 1px solid #e3e3df; border-radius: 8px; padding: 0.75rem 1rem; }
 	article header { display: flex; align-items: center; gap: 0.75rem; padding: 0; margin: 0; max-width: none; }

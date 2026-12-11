@@ -48,9 +48,9 @@ export const LOCAL = {
  *  0.5.7+), which tags the narrator's lines with it in the lyrics; never in the Style, so a speaker's own tag
  *  ([Deep Male Vocal] …) is not overridden. '' = as the book has it ([Lead Vocal]). */
 export const VOICES = [
-	['Voice as the book has it', ''],
-	['Male lead', 'male'],
-	['Female lead', 'female']
+	['As the book', ''],
+	['Male', 'male'],
+	['Female', 'female']
 ];
 
 const KEY = 'studio.genre'; // the genre text in use ('' = the book's own)
