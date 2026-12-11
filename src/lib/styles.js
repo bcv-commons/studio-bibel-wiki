@@ -1,5 +1,5 @@
-// The studio's own genres and lead voices for the Style line: the user picks a genre (or types their own), and
-// it takes the place of the book's genre between "sung in <language>" and the chapter's mood words, which stay
+// The studio's own genres for the Style line, and the lead voice: the user picks a genre (or types their own),
+// and it takes the place of the book's genre between "sung in <language>" and the chapter's mood words, which stay
 // the library's. Each is plain text for Suno (in English, which Suno reads best), editable once picked. The
 // choices, and the last chapter opened, are kept in the browser (localStorage), not in the address. A "<n> BPM"
 // is changed by the chapter's tempo, as the library changes the book's (song.js atTempo). No words that make
@@ -44,15 +44,17 @@ export const LOCAL = {
 	ara: ARABIC
 };
 
-/** [label, Style words] of the lead voice, after the genre */
+/** [label, lead] of the narrator's voice: passed to the library (projectChapter's lead, bible-song-builder
+ *  0.5.7+), which tags the narrator's lines with it in the lyrics; never in the Style, so a speaker's own tag
+ *  ([Deep Male Vocal] …) is not overridden. '' = as the book has it ([Lead Vocal]). */
 export const VOICES = [
-	['Any voice', ''],
-	['Male lead', 'male lead vocals'],
-	['Female lead', 'female lead vocals']
+	['Voice as the book has it', ''],
+	['Male lead', 'male'],
+	['Female lead', 'female']
 ];
 
 const KEY = 'studio.genre'; // the genre text in use ('' = the book's own)
-const VOICE = 'studio.voice'; // the lead voice's Style words ('' = any)
+const LEAD = 'studio.lead'; // the narrator's voice: 'male', 'female' or '' (as the book has it)
 const PLACE = 'studio.place'; // the last chapter's address (lang=…&ed=…&book=…&ch=…)
 const OWN = 'studio.genres'; // genres the user typed, newest first
 const MAX_OWN = 8;
@@ -79,8 +81,8 @@ export function saveGenre(text, iso = '') {
 	return own.slice(0, MAX_OWN);
 }
 
-export const savedVoice = () => read(VOICE, '');
-export const saveVoice = (words) => localStorage.setItem(VOICE, JSON.stringify(words));
+export const savedLead = () => (['male', 'female'].includes(read(LEAD, '')) ? read(LEAD, '') : '');
+export const saveLead = (lead) => localStorage.setItem(LEAD, JSON.stringify(lead));
 
 /** The last place's address, opened when the studio is opened with none of its own */
 export const lastPlace = () => read(PLACE, '');

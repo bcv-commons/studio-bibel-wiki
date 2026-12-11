@@ -110,8 +110,8 @@ const pad = (n) => String(n).padStart(3, '0');
  *  notes, chars}], each a song of its own, empty when the chapter is one song). For an edition read by chapter: a
  *  speaker the chapter does not name points to the chapter of the book that does; that chapter is
  *  fetched too and the song made again from both, so it is the one the whole book would give. */
-export async function song(prep, book, chapter, onStatus = () => {}) {
-	const first = pieces(credit(prep, await project(prep, book, chapter)));
+export async function song(prep, book, chapter, onStatus = () => {}, opts = {}) {
+	const first = pieces(credit(prep, await project(prep, book, chapter, opts)));
 	if (!prep.perChapter) return first;
 	const named = new Set();
 	for (const s of first.data?.sections || []) {
@@ -124,14 +124,12 @@ export async function song(prep, book, chapter, onStatus = () => {}) {
 	for (const c of named) if (!prep.chapters.includes(c)) named.delete(c); // a chapter the edition does not have
 	if (!named.size) return first;
 	const both = await prepare(prep.edition, book, [chapter, ...named], onStatus);
-	return pieces(credit(both, await project(both, book, chapter)));
+	return pieces(credit(both, await project(both, book, chapter, opts)));
 }
 
 /** res with styleParts {language, genre, mood, suffix, tempo, fixed}: the pieces of its Style line (the
- *  library's style_parts, 0.5.6+), so the studio can put its own genre in place of the book's, and voiced */
-function pieces(res) {
-	return { ...res, voiced: voiced(res), styleParts: res.style_parts || null };
-}
+ *  library's style_parts, 0.5.6+), so the studio can put its own genre in place of the book's */
+const pieces = (res) => ({ ...res, styleParts: res.style_parts || null });
 
 /** Python's round(), as the library's: halves go to the even number */
 const roundEven = (x) => { const f = Math.floor(x), d = x - f; return d > 0.5 || (d === 0.5 && f % 2) ? f + 1 : f; };
@@ -140,28 +138,15 @@ const roundEven = (x) => { const f = Math.floor(x), d = x - f; return d > 0.5 ||
 export const atTempo = (genre, percent) => (percent
 	? genre.replace(/\b(\d+) BPM\b/g, (_, n) => `${roundEven(Number(n) * (100 + percent) / 100)} BPM`) : genre);
 
-/** The chapter's lyrics (any part) have voices of their own: a speaker's tag for a man or a woman
- *  ([Male Vocal], [Female Vocal], [Deep Male Vocal], [Female Choir], from the profile's tags) */
-function voiced(res) {
-	const tags = res.data?.profile?.tags || {};
-	const own = ['male', 'female', 'divine', 'female_group'].map((k) => tags[k]).filter(Boolean);
-	const texts = [res.lyrics, ...(res.parts || []).map((p) => p.lyrics)];
-	return own.some((t) => texts.some((x) => x.includes(t)));
-}
-
-/** The Style line with the user's genre (genre: '' for the book's own) and lead voice words ('' for none,
- *  and left out when the lyrics have voices of their own, which the Style must not override), and the notes'
- *  Style line to match */
-export function withGenre(res, genre, voice = '') {
+/** The Style line with the user's genre (genre: '' for the book's own), and the notes' Style line to match */
+export function withGenre(res, genre) {
 	const p = res.styleParts;
-	if (res.voiced) voice = '';
-	if ((!genre && !voice) || !p || p.fixed) return { style: res.style, fix: (notes) => notes };
-	const own = genre ? atTempo(genre, p.tempo) : p.genre;
-	const style = [p.language, own, voice, p.mood].filter(Boolean).join(', ') + p.suffix;
+	if (!genre || !p || p.fixed) return { style: res.style, fix: (notes) => notes };
+	const own = atTempo(genre, p.tempo);
+	const style = [p.language, own, p.mood].filter(Boolean).join(', ') + p.suffix;
 	const m = res.data?.mood;
-	const pace = genre && p.tempo && own !== genre ? ` (at the chapter's tempo, ${p.tempo > 0 ? '+' : ''}${p.tempo} %)` : '';
-	const line = 'Style: ' + (genre ? `the genre "${own}", chosen in the studio${pace}` : `the book's genre "${p.genre}"`)
-		+ (voice ? `; "${voice}", chosen in the studio` : '')
+	const pace = p.tempo && own !== genre ? ` (at the chapter's tempo, ${p.tempo > 0 ? '+' : ''}${p.tempo} %)` : '';
+	const line = `Style: the genre "${own}", chosen in the studio${pace}`
 		+ (p.mood && m ? `; this chapter's mood ${m.mood || 'instruments'} (+ "${p.mood}"), from ${m.basis}: ${m.evidence}` : '')
 		+ (p.language ? `; "${p.language}"` : '') + '.';
 	return { style, fix: (notes) => notes.split('\n').map((l) => (l.startsWith('Style: ') ? line : l)).join('\n') };
@@ -181,11 +166,12 @@ function credit(prep, res) {
 	return { ...res, notes: fix(res.notes), parts: (res.parts || []).map((p) => ({ ...p, notes: fix(p.notes) })) };
 }
 
-async function project({ ctx, vmap, planChapters }, book, chapter) {
+/** opts.lead: the narrator's voice ('male' | 'female'), tagged in the lyrics by the library (0.5.7+); absent: the book's */
+async function project({ ctx, vmap, planChapters }, book, chapter, opts = {}) {
 	// the spine chapters edition chapter c draws on (c-1, c, c+1 and any the verse map moves a verse
 	// from), only those the book plan lists, so chapter 1 and the last ask for no missing file
 	const near = spineChapters(vmap, book.code, chapter).filter((c) => !planChapters.size || planChapters.has(c));
 	const docs = (await Promise.all(near.map((c) =>
 		getJson(`/data/plan/${book.code}/${book.code}_${pad(c)}.json`).catch(() => null)))).filter(Boolean);
-	return projectChapter(ctx, chapter, chapterPlan(docs));
+	return projectChapter(ctx, chapter, chapterPlan(docs), opts.lead ? { lead: opts.lead } : {});
 }

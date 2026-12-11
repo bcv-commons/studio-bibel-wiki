@@ -7,7 +7,7 @@
 	import { updated } from '$app/state'; // true once a newer deploy of the site is out
 	import { editions as loadEditions, languages as loadLanguages, offline } from '#lib/catalog.js';
 	import { prepare, song, withGenre } from '#lib/song.js';
-	import { GENRES, LOCAL, VOICES, lastPlace, ownGenres, saveGenre, savedGenre, savePlace, saveVoice, savedVoice } from '#lib/styles.js';
+	import { GENRES, LOCAL, VOICES, lastPlace, ownGenres, saveGenre, saveLead, savedGenre, savedLead, savePlace } from '#lib/styles.js';
 	import { drafts as loadDrafts, edition as importedEdition, projects as loadProjects } from '#lib/imported.js';
 	import Copy from '#lib/Copy.svelte';
 	import LanguagePicker from '#lib/LanguagePicker.svelte';
@@ -42,8 +42,17 @@
 	const maxChars = 5000;
 	let genre = $state(savedGenre()); // the Style's genre chosen here ('' = the book's own), kept in the browser
 	let own = $state(ownGenres());
-	let voice = $state(savedVoice()); // the lead voice's Style words ('' = any)
-	const styled = $derived(result ? withGenre(result, genre, voice) : null); // {style, fix(notes)}
+	let lead = $state(savedLead()); // the narrator's voice in the lyrics ('' = as the book has it), kept in the browser
+	const styled = $derived(result ? withGenre(result, genre) : null); // {style, fix(notes)}
+
+	// a new narrator's voice: the same chapter again (the book is ready, so only the song is made)
+	async function setLead(value) {
+		lead = value;
+		saveLead(value);
+		const keep = part;
+		if (chapter) await chooseChapter(chapter);
+		part = keep;
+	}
 
 	function setGenre(text) {
 		own = saveGenre(text, iso);
@@ -151,7 +160,7 @@
 			error = `${b.name} has no chapter ${c} in this edition.`;
 			return;
 		}
-		const res = await run('Writing the song …', () => song(prep, b, c, (s) => (status = s)));
+		const res = await run('Writing the song …', () => song(prep, b, c, (s) => (status = s), { lead }));
 		if (res && chapter === c && bookCode === b.code) {
 			part = 0;
 			result = res;
@@ -328,16 +337,16 @@
 								{/if}
 							</select>
 						</label>
-						<select value={result.voiced ? '' : voice} onchange={(e) => saveVoice((voice = e.currentTarget.value))} aria-label="Lead voice"
-							disabled={result.voiced} title={result.voiced ? 'This chapter has voices of its own in the lyrics' : ''}>
-							{#each VOICES as [label, words] (label)}<option value={words}>{label}</option>{/each}
+						<select value={lead} onchange={(e) => setLead(e.currentTarget.value)} aria-label="The narrator's voice"
+							title="The narrator's voice, tagged in the lyrics; the speakers keep their own">
+							{#each VOICES as [label, value] (label)}<option value={value}>{label}</option>{/each}
 						</select>
 						<input value={genre} placeholder="or type your own: genre, tempo, instruments"
 							onchange={(e) => setGenre(e.currentTarget.value)} aria-label="Your own genre" />
-						<p>{#if result.voiced}This chapter's lyrics have voices of their own (a man, a woman), so no lead voice is added.{' '}
-							{/if}Only the genre and voice are yours: {result.styleParts.language ? `“${result.styleParts.language}” and ` : ''}the
+						<p>Your genre replaces the book's; {result.styleParts.language ? `“${result.styleParts.language}” and ` : ''}the
 							chapter's mood{result.styleParts.mood ? ` (“${result.styleParts.mood}”)` : ' (none in this chapter)'}
-							{result.styleParts.language ? 'stay as they are' : 'stays as it is'}. Kept in this browser for every chapter.</p>
+							{result.styleParts.language ? 'stay' : 'stays'}. The voice is the narrator's, tagged in the lyrics; the
+							speakers keep their own. Kept in this browser for every chapter.</p>
 					</div>
 				{/if}
 			</article>
