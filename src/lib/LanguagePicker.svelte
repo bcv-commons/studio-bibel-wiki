@@ -109,29 +109,29 @@
 
 <style>
 	.backdrop { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 0.45); display: flex; align-items: center; justify-content: center; padding: 1rem; }
-	.dialog { width: 100%; max-width: 28rem; max-height: 80vh; display: flex; flex-direction: column; background: #fff; border-radius: 10px; box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.5); outline: none; }
-	header { display: flex; align-items: center; justify-content: space-between; padding: 0.8rem 1rem; border-bottom: 1px solid #e3e3df; }
+	.dialog { width: 100%; max-width: 28rem; max-height: 80vh; display: flex; flex-direction: column; background: var(--card); border-radius: 10px; box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.5); outline: none; }
+	header { display: flex; align-items: center; justify-content: space-between; padding: 0.8rem 1rem; border-bottom: 1px solid var(--line); }
 	h2 { margin: 0; font-size: 1.1rem; }
-	.x { border: 0; background: none; font-size: 1.5rem; line-height: 1; color: #888; cursor: pointer; }
-	.x:hover { color: #1d1d1f; }
+	.x { border: 0; background: none; font-size: 1.5rem; line-height: 1; color: var(--muted); cursor: pointer; }
+	.x:hover { color: var(--text); }
 	.picks { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.8rem 1rem 0; }
-	.picks button { font: inherit; font-size: 0.9rem; padding: 0.3rem 0.8rem; border: 1px solid #d8d3c6; border-radius: 999px; background: #f6f3ea; color: #1d1d1f; cursor: pointer; }
-	.picks button:hover { border-color: #8a6d3b; }
-	.picks button.on { background: #8a6d3b; border-color: #8a6d3b; color: #fff; font-weight: 600; }
+	.picks button { font: inherit; font-size: 0.9rem; padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--text); cursor: pointer; }
+	.picks button:hover { border-color: var(--accent); }
+	.picks button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 	.search { padding: 0.8rem 1rem; }
-	.search input { box-sizing: border-box; width: 100%; font: inherit; padding: 0.5rem 0.7rem; border: 1px solid #ccc; border-radius: 6px; }
-	.search input:focus { outline: 2px solid #8a6d3b; outline-offset: 0; border-color: #8a6d3b; }
-	.count { margin: 0.3rem 0 0; font-size: 0.75rem; color: #888; }
+	.search input { box-sizing: border-box; width: 100%; font: inherit; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 6px; }
+	.search input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+	.count { margin: 0.3rem 0 0; font-size: 0.75rem; color: var(--muted); }
 	.results { overflow-y: auto; padding: 0 0.6rem 0.8rem; }
-	.results button { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.45rem 0.6rem; border: 0; border-radius: 6px; background: none; font: inherit; text-align: left; color: #1d1d1f; cursor: pointer; }
-	.results button.hi { background: #f1ead9; }
+	.results button { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.45rem 0.6rem; border: 0; border-radius: 6px; background: none; font: inherit; text-align: left; color: var(--text); cursor: pointer; }
+	.results button.hi { background: var(--soft); }
 	.results button.on .name { font-weight: 600; }
 	.names { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 	.name, .own { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.own { font-size: 0.85rem; color: #666; }
-	.iso { flex-shrink: 0; font: 0.75rem ui-monospace, SFMono-Regular, Menlo, monospace; color: #777; padding: 0.1rem 0.4rem; border-radius: 4px; background: #f3f1ec; }
-	.none { margin: 0; padding: 0.4rem 1rem 1rem; color: #777; font-size: 0.9rem; }
-	mark { background: #ecd9a6; color: inherit; border-radius: 2px; padding: 0 1px; }
+	.own { font-size: 0.85rem; color: var(--muted); }
+	.iso { flex-shrink: 0; font: 0.75rem ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); padding: 0.1rem 0.4rem; border-radius: 4px; background: var(--soft); }
+	.none { margin: 0; padding: 0.4rem 1rem 1rem; color: var(--muted); font-size: 0.9rem; }
+	mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1px; }
 	/* on a phone: a sheet from the bottom */
 	@media (max-width: 640px) {
 		.backdrop { align-items: flex-end; padding: 0; }

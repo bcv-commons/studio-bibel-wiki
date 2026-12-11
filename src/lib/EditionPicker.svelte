@@ -72,23 +72,23 @@
 
 <style>
 	.scrim { position: fixed; inset: 0; z-index: 40; }
-	.panel { position: fixed; max-height: min(70vh, 560px); display: flex; flex-direction: column; overflow: hidden; background: #fff; border-radius: 10px; border: 1px solid #e3e3df; box-shadow: 0 12px 32px rgb(0 0 0 / 0.22); outline: none; }
-	.head { display: flex; justify-content: space-between; align-items: baseline; padding: 0.65rem 0.9rem; background: #6b4f1d; color: #fff; font-size: 0.85rem; font-weight: 600; }
+	.panel { position: fixed; max-height: min(70vh, 560px); display: flex; flex-direction: column; overflow: hidden; background: var(--card); border-radius: 10px; border: 1px solid var(--line); box-shadow: 0 12px 32px rgb(0 0 0 / 0.22); outline: none; }
+	.head { display: flex; justify-content: space-between; align-items: baseline; padding: 0.65rem 0.9rem; background: var(--head); color: #fff; font-size: 0.85rem; font-weight: 600; }
 	.head .n { font-weight: 400; color: rgb(255 255 255 / 0.7); }
 	.filter { padding: 0.6rem 0.7rem 0.2rem; }
-	.filter input { box-sizing: border-box; width: 100%; font: inherit; font-size: 0.9rem; padding: 0.4rem 0.6rem; border: 1px solid #ccc; border-radius: 6px; }
-	.filter input:focus { outline: 2px solid #8a6d3b; border-color: #8a6d3b; }
+	.filter input { box-sizing: border-box; width: 100%; font: inherit; font-size: 0.9rem; padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; }
+	.filter input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
 	.body { overflow-y: auto; padding: 0.3rem 0.5rem 0.7rem; }
-	h3 { margin: 0.7rem 0.3rem 0.3rem; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #8b8170; }
-	.row { display: block; width: 100%; text-align: left; padding: 0.45rem 0.6rem; margin-bottom: 0.15rem; border: 0; border-radius: 6px; background: none; font: inherit; color: #1d1d1f; cursor: pointer; }
-	.row:hover { background: #f6f1e4; }
-	.row.on { background: #f1ead9; box-shadow: inset 3px 0 0 #8a6d3b; }
+	h3 { margin: 0.7rem 0.3rem 0.3rem; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+	.row { display: block; width: 100%; text-align: left; padding: 0.45rem 0.6rem; margin-bottom: 0.15rem; border: 0; border-radius: 6px; background: none; font: inherit; color: var(--text); cursor: pointer; }
+	.row:hover { background: var(--soft); }
+	.row.on { background: var(--soft); box-shadow: inset 3px 0 0 var(--accent); }
 	.title { display: flex; align-items: baseline; gap: 0.5rem; }
 	.name { flex: 1; min-width: 0; font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.row.on .name { font-weight: 600; }
-	.code { flex-shrink: 0; font: 0.72rem ui-monospace, SFMono-Regular, Menlo, monospace; color: #777; padding: 0.05rem 0.35rem; border-radius: 4px; background: #f3f1ec; }
-	.meta { display: block; font-size: 0.78rem; color: #777; margin-top: 0.1rem; }
-	.none { margin: 0; padding: 1.5rem 0; text-align: center; color: #888; font-size: 0.9rem; }
+	.code { flex-shrink: 0; font: 0.72rem ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); padding: 0.05rem 0.35rem; border-radius: 4px; background: var(--soft); }
+	.meta { display: block; font-size: 0.78rem; color: var(--muted); margin-top: 0.1rem; }
+	.none { margin: 0; padding: 1.5rem 0; text-align: center; color: var(--muted); font-size: 0.9rem; }
 	/* on a phone: a sheet from the bottom, with cells big enough for a thumb */
 	@media (max-width: 640px) {
 		.panel { top: auto !important; left: 0 !important; right: 0; bottom: 0; transform: none !important; width: 100% !important;

@@ -53,24 +53,24 @@
 <style>
 	.sheet { margin-top: 0.5rem; line-height: 1.5; }
 	.gap { height: 0.8rem; }
-	.section { margin: 0.2rem 0 0.15rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #8b8170; }
-	.mood { display: inline-block; margin: 0.1rem 0 0.25rem; padding: 0.05rem 0.55rem; font-size: 0.78rem; border-radius: 999px; background: #f1ead9; color: #6b4f1d; }
+	.section { margin: 0.2rem 0 0.15rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+	.mood { display: inline-block; margin: 0.1rem 0 0.25rem; padding: 0.05rem 0.55rem; font-size: 0.78rem; border-radius: 999px; background: var(--soft); color: var(--accent-text); }
 	.mood::before { content: '♪ '; }
 	.voice { margin: 0.35rem 0 0.1rem; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; }
 	.line { padding-left: 0.7rem; border-left: 3px solid transparent; }
 	[dir='rtl'] .line { padding-left: 0; padding-right: 0.7rem; border-left: 0; border-right: 3px solid transparent; }
 	/* the voices: the narrator plain, the others in colour */
-	.narrator.voice { color: #8b8170; }
-	.female.line { border-color: #c2416b; color: #7a1f3f; }
-	.female.voice, .key.female { color: #c2416b; }
-	.male.line { border-color: #2f6db5; color: #1c4475; }
-	.male.voice, .key.male { color: #2f6db5; }
-	.divine.line { border-color: #8a5cc2; color: #4b2a78; }
-	.divine.voice, .key.divine { color: #8a5cc2; }
-	.group.line { border-color: #2f8a5c; color: #1f5a3c; }
-	.group.voice, .key.group { color: #2f8a5c; }
+	.narrator.voice { color: var(--muted); }
+	.female.line { border-color: var(--v-female); color: var(--v-female-ink); }
+	.female.voice, .key.female { color: var(--v-female); }
+	.male.line { border-color: var(--v-male); color: var(--v-male-ink); }
+	.male.voice, .key.male { color: var(--v-male); }
+	.divine.line { border-color: var(--v-divine); color: var(--v-divine-ink); }
+	.divine.voice, .key.divine { color: var(--v-divine); }
+	.group.line { border-color: var(--v-group); color: var(--v-group-ink); }
+	.group.voice, .key.group { color: var(--v-group); }
 	.legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0.3rem 0 0; font-size: 0.8rem; }
-	.key { display: inline-flex; align-items: center; gap: 0.3rem; color: #8b8170; }
+	.key { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted); }
 	.key::before { content: ''; width: 0.6rem; height: 0.6rem; border-radius: 2px; background: currentColor; }
-	.key.narrator::before { background: #d8d3c6; }
+	.key.narrator::before { background: var(--line); }
 </style>

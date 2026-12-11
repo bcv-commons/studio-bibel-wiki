@@ -55,6 +55,15 @@
 		part = keep;
 	}
 
+	// the Advanced fold, closed: what is chosen in it ("Reggae · female narrator"), or nothing
+	const chosen = $derived.by(() => {
+		const g = genre ? [...(LOCAL[iso] || []), ...GENRES].find(([, t]) => t === genre)?.[0] || 'your own genre' : '';
+		const v = lead ? `${lead} narrator` : '';
+		return [g, v].filter(Boolean).join(' · ');
+	});
+
+	let advanced = $state(false); // the Advanced fold stays open while the song is made again (a new narrator)
+
 	// the genre dropdown: "Type your own …" opens a text box for it
 	const OWN = '\u0000own';
 	let typing = $state(false);
@@ -339,16 +348,29 @@
 			<p class="note">This chapter's text differs from the text the alignment was made from, so each verse is one line here.</p>
 		{/if}
 		{#if parts}
-			<p class="note">Too long for one song: {parts.length} parts, each a song of its own with the same Style.</p>
+			<p class="note">Too long for one song: {parts.length} parts, each a song of its own with the same Styles.</p>
 			<nav class="parts">
 				{#each parts as p, i (p.label)}
 					<button class:on={shown === p} onclick={() => (part = i)}>Part {p.label}<span>{p.verses[0]}–{p.verses[1]} · {p.chars} characters</span></button>
 				{/each}
 			</nav>
 		{/if}
+		<!-- in Suno's order and with its names: Lyrics, then Styles; the choices folded away under Advanced -->
 		<section class="out">
-			<article class="sound">
-				<header><h2>Sound</h2><Copy text={styled.style} label="Copy Style" /></header>
+			<article>
+				<header>
+					<h2>Lyrics{parts ? ` · part ${shown.label}` : ''}</h2>
+					<span class:over={shown.chars > maxChars}>{shown.chars} characters{shown.chars > maxChars ? `, over Suno's ${maxChars}` : ''}</span>
+					<Copy text={shown.lyrics} label="Copy lyrics" />
+				</header>
+				<Lyrics text={shown.lyrics} tags={result.data?.profile?.tags} dir={edition.dir} />
+			</article>
+			<article>
+				<header><h2>Styles</h2><Copy text={styled.style} label="Copy Styles" /></header>
+				<pre class="style">{styled.style}</pre>
+			</article>
+			<details class="advanced" bind:open={advanced}>
+				<summary>Advanced<span class="now">{chosen}</span></summary>
 				{#if result.styleParts && !result.styleParts.fixed}
 					<div class="selects">
 						<label><span>Genre</span>
@@ -389,21 +411,12 @@
 						</label>
 					</div>
 				{/if}
-				<pre class="style">{styled.style}</pre>
 				{#if result.styleParts && !result.styleParts.fixed}
 					<p class="hint">Your genre replaces the book's; {result.styleParts.language ? `“${result.styleParts.language}” and ` : ''}the
 						chapter's mood{result.styleParts.mood ? ` (“${result.styleParts.mood}”)` : ''} {result.styleParts.language ? 'stay' : 'stays'}.
 						The narrator's voice is tagged in the lyrics; the speakers keep their own. Kept in this browser.</p>
 				{/if}
-			</article>
-			<article>
-				<header>
-					<h2>Lyrics{parts ? `, part ${shown.label}` : ''}</h2>
-					<span class:over={shown.chars > maxChars}>{shown.chars} characters{shown.chars > maxChars ? `, over Suno's ${maxChars}` : ''}</span>
-					<Copy text={shown.lyrics} />
-				</header>
-				<Lyrics text={shown.lyrics} tags={result.data?.profile?.tags} dir={edition.dir} />
-			</article>
+			</details>
 			<details class="notes">
 				<summary>Sources and details{parts ? `, part ${shown.label}` : ''}</summary>
 				<div class="copy"><Copy text={styled.fix(shown.notes)} label="Copy the notes" /></div>
@@ -420,7 +433,7 @@
 					{/each}
 				</span>
 			{/if}
-			<Copy text={styled.style} label="Copy Style" />
+			<Copy text={styled.style} label="Copy Styles" />
 			<Copy text={shown.lyrics} label={parts ? `Copy lyrics ${shown.label}` : 'Copy lyrics'} primary />
 		</div>
 	{/if}
@@ -434,81 +447,106 @@
 </footer>
 
 <style>
+	/* the colours: light, or dark when the device is set to dark; the gold of bibel.wiki in both */
+	:global(:root) {
+		color-scheme: light dark;
+		--bg: #fafaf7; --card: #fff; --line: #e3e3df; --text: #1d1d1f; --muted: #6f6a60; --faint: #ccc;
+		--soft: #f3efe5; --soft-hover: #e6dcc4; --soft-text: #3d2f12; --mark: #ecd9a6;
+		--accent: #8a6d3b; --accent-hover: #75592c; --accent-text: #6b4f1d; --on-accent: #fff; --on-accent-dim: #f3ead8;
+		--head: #6b4f1d; --note-bg: #fff6e0; --note-line: #ecd9a6; --error: #a12; --bar: rgb(250 250 247 / 0.95);
+		--v-female: #c2416b; --v-female-ink: #7a1f3f; --v-male: #2f6db5; --v-male-ink: #1c4475;
+		--v-divine: #8a5cc2; --v-divine-ink: #4b2a78; --v-group: #2f8a5c; --v-group-ink: #1f5a3c;
+	}
+	@media (prefers-color-scheme: dark) {
+		:global(:root) {
+			--bg: #121212; --card: #1c1c1e; --line: #34343a; --text: #ecebe6; --muted: #a3a09a; --faint: #4a4a50;
+			--soft: #2a2722; --soft-hover: #3a342a; --soft-text: #ece3cf; --mark: #5a4a26;
+			--accent: #c9a24a; --accent-hover: #d8b35c; --accent-text: #dcb860; --on-accent: #17130a; --on-accent-dim: #3a2f15;
+			--head: #3a2d12; --note-bg: #2a2416; --note-line: #5a4a26; --error: #ff7b7b; --bar: rgb(24 24 26 / 0.92);
+			--v-female: #f07aa0; --v-female-ink: #f6b3c8; --v-male: #6aa6f0; --v-male-ink: #b3d2f7;
+			--v-divine: #b693ec; --v-divine-ink: #d6c3f5; --v-group: #5cc48e; --v-group-ink: #a7e2c3;
+		}
+	}
 	:global(body) {
 		margin: 0;
 		font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
-		color: #1d1d1f;
-		background: #fafaf7;
+		color: var(--text);
+		background: var(--bg);
 	}
+	:global(select), :global(input) { background: var(--card); color: var(--text); }
 	header, main, footer { max-width: 60rem; margin: 0 auto; padding: 0 1rem; }
 	h1 { margin: 1.5rem 0 0.25rem; font-size: 1.8rem; letter-spacing: -0.02em; }
 	header.compact h1 { margin: 0.6rem 0 0; font-size: 1.1rem; }
-	h1 span { color: #8a6d3b; font-weight: 500; }
-	a { color: #6b4f1d; }
+	h1 span { color: var(--accent); font-weight: 500; }
+	a { color: var(--accent-text); }
 	.pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.75rem; margin: 1.25rem 0; }
-	.field { display: flex; flex-direction: column; font-size: 0.85rem; color: #555; gap: 0.25rem; }
-	button.lang { font: inherit; font-size: 1rem; text-align: left; padding: 0.45rem; border: 1px solid #ccc; border-radius: 6px; background: #fff; color: #1d1d1f; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	button.lang:hover:not(:disabled) { border-color: #8a6d3b; }
-	button.lang .own { color: #777; }
+	.field { display: flex; flex-direction: column; font-size: 0.85rem; color: var(--muted); gap: 0.25rem; }
+	button.lang { font: inherit; font-size: 1rem; text-align: left; padding: 0.45rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	button.lang:hover:not(:disabled) { border-color: var(--accent); }
+	button.lang .own { color: var(--muted); }
 	.chapter { display: flex; gap: 0.3rem; }
 	.chapter button.lang { flex: 1; text-align: center; }
-	.step { font: inherit; font-size: 1.1rem; width: 2.2rem; border: 1px solid #ccc; border-radius: 6px; background: #fff; color: #6b4f1d; cursor: pointer; }
-	.step:disabled { color: #ccc; cursor: default; }
+	.step { font: inherit; font-size: 1.1rem; width: 2.2rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--accent-text); cursor: pointer; }
+	.step:disabled { color: var(--faint); cursor: default; }
 	.byhand { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1rem; }
-	.byhand button, .imported button { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.7rem; border: 1px solid #8a6d3b; border-radius: 6px; background: #fff; color: #6b4f1d; cursor: pointer; }
-	.byhand button.on { background: #8a6d3b; color: #fff; }
-	.imported { background: #fff; border: 1px solid #e3e3df; border-radius: 8px; padding: 0.6rem 1rem; margin-top: 0.75rem; }
+	.byhand button, .imported button { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.7rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--card); color: var(--accent-text); cursor: pointer; }
+	.byhand button.on { background: var(--accent); color: var(--on-accent); }
+	.imported { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 1rem; margin-top: 0.75rem; }
 	.imported p { margin: 0.2rem 0; }
-	.imported .small { font-size: 0.85rem; color: #555; }
-	.status { color: #555; }
-	.error { color: #a12; }
+	.imported .small { font-size: 0.85rem; color: var(--muted); }
+	.status { color: var(--muted); }
+	.error { color: var(--error); }
 	.selects { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0.5rem 0.75rem; margin-top: 0.6rem; }
-	.selects label { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; font-size: 0.8rem; color: #666; }
-	.selects select { font: inherit; font-size: 0.95rem; padding: 0.4rem 0.5rem; border: 1px solid #d8d3c6; border-radius: 6px; background: #fff;
-		color: #1d1d1f; min-width: 0; width: 100%; text-overflow: ellipsis; }
+	.selects label { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; font-size: 0.8rem; color: var(--muted); }
+	.selects select { font: inherit; font-size: 0.95rem; padding: 0.4rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card);
+		color: var(--text); min-width: 0; width: 100%; text-overflow: ellipsis; }
 	.owngenre { box-sizing: border-box; width: 100%; margin-top: 0.5rem; font: inherit; font-size: 0.9rem; padding: 0.4rem 0.6rem;
-		border: 1px solid #d8d3c6; border-radius: 6px; }
-	.owngenre:focus { outline: 2px solid #8a6d3b; border-color: #8a6d3b; }
-	pre.style { margin-top: 0.75rem; padding: 0.55rem 0.75rem; border-radius: 6px; background: #f6f3ea; font-size: 0.95rem; }
-	.hint { margin: 0.4rem 0 0; color: #888; font-size: 0.8rem; }
-	.update { position: sticky; top: 0; z-index: 10; margin: 0; padding: 0.5rem 1rem; background: #fff6e0; border-bottom: 1px solid #ecd9a6; font-size: 0.95rem; }
-	.update button { font: inherit; padding: 0.15rem 0.7rem; border: 1px solid #8a6d3b; border-radius: 6px; background: #8a6d3b; color: #fff; cursor: pointer; }
-	.again { font: inherit; font-size: 0.9rem; padding: 0.2rem 0.7rem; border: 1px solid #a12; border-radius: 6px; background: #fff; color: #a12; cursor: pointer; }
-	.note { background: #fff6e0; border: 1px solid #ecd9a6; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.9rem; }
+		border: 1px solid var(--line); border-radius: 6px; }
+	.owngenre:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+	pre.style { margin-top: 0.75rem; padding: 0.55rem 0.75rem; border-radius: 6px; background: var(--soft); font-size: 0.95rem; }
+	.hint { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.8rem; }
+	.update { position: sticky; top: 0; z-index: 10; margin: 0; padding: 0.5rem 1rem; background: var(--note-bg); border-bottom: 1px solid var(--note-line); font-size: 0.95rem; }
+	.update button { font: inherit; padding: 0.15rem 0.7rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+	.again { font: inherit; font-size: 0.9rem; padding: 0.2rem 0.7rem; border: 1px solid var(--error); border-radius: 6px; background: var(--card); color: var(--error); cursor: pointer; }
+	.note { background: var(--note-bg); border: 1px solid var(--note-line); border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.9rem; }
 	.parts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
-	.parts button { font: inherit; font-size: 0.95rem; padding: 0.35rem 0.8rem; border: 1px solid #8a6d3b; border-radius: 6px; background: #fff; color: #6b4f1d; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; }
-	.parts button span { font-size: 0.78rem; color: #777; }
-	.parts button.on { background: #8a6d3b; color: #fff; }
-	.parts button.on span { color: #f3ead8; }
+	.parts button { font: inherit; font-size: 0.95rem; padding: 0.35rem 0.8rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--card); color: var(--accent-text); cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; }
+	.parts button span { font-size: 0.78rem; color: var(--muted); }
+	.parts button.on { background: var(--accent); color: var(--on-accent); }
+	.parts button.on span { color: var(--on-accent-dim); }
 	.out { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-bottom: 4.5rem; }
 	/* the passage bar: the reference large, the language and Bible small; stays on top */
 	.passage { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-		gap: 0.4rem 1rem; margin: 0.5rem -1rem 1rem; padding: 0.5rem 1rem; background: rgb(250 250 247 / 0.95);
-		backdrop-filter: blur(6px); border-bottom: 1px solid #e3e3df; }
+		gap: 0.4rem 1rem; margin: 0.5rem -1rem 1rem; padding: 0.5rem 1rem; background: var(--bar);
+		backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
 	.ref { display: flex; align-items: center; gap: 0.3rem; min-width: 0; }
 	.ref .book, .ref .ch { font: inherit; font-size: 1.25rem; font-weight: 650; padding: 0.2rem 0.5rem; border: 0; border-radius: 6px;
-		background: none; color: #1d1d1f; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		background: none; color: var(--text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.ref .book { min-width: 0; }
-	.ref .ch { color: #8a6d3b; }
-	.ref .book:hover:not(:disabled), .ref .ch:hover:not(:disabled) { background: #f1ead9; }
+	.ref .ch { color: var(--accent); }
+	.ref .book:hover:not(:disabled), .ref .ch:hover:not(:disabled) { background: var(--soft); }
 	.ref .step { height: 2.2rem; }
 	.src { display: flex; gap: 0.4rem; min-width: 0; }
-	.src button { font: inherit; font-size: 0.85rem; padding: 0.25rem 0.7rem; border: 1px solid #d8d3c6; border-radius: 999px; background: #f6f3ea;
-		color: #3d2f12; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14rem; }
-	.src button:hover:not(:disabled) { border-color: #8a6d3b; }
+	.src button { font: inherit; font-size: 0.85rem; padding: 0.25rem 0.7rem; border: 1px solid var(--line); border-radius: 999px; background: var(--soft);
+		color: var(--soft-text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14rem; }
+	.src button:hover:not(:disabled) { border-color: var(--accent); }
 	/* the action bar: fixed at the bottom, as wide as the page */
 	.actions { position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); bottom: 0; box-sizing: border-box; width: min(60rem, 100%);
 		display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom));
-		background: rgb(255 255 255 / 0.96); backdrop-filter: blur(6px); border-top: 1px solid #e3e3df; box-shadow: 0 -6px 18px rgb(0 0 0 / 0.06); }
+		background: var(--bar); backdrop-filter: blur(6px); border-top: 1px solid var(--line); box-shadow: 0 -6px 18px rgb(0 0 0 / 0.06); }
 	.actions :global(button) { font-size: 0.95rem; padding: 0.5rem 0.9rem; }
-	.switch { display: flex; margin-right: auto; border: 1px solid #8a6d3b; border-radius: 6px; overflow: hidden; }
-	.switch button { font: inherit; border: 0; background: #fff; color: #6b4f1d; cursor: pointer; padding: 0.5rem 0.8rem; }
-	.switch button + button { border-left: 1px solid #8a6d3b; }
-	.switch button.on { background: #8a6d3b; color: #fff; }
-	details.notes { background: #fff; border: 1px solid #e3e3df; border-radius: 8px; padding: 0.6rem 1rem; }
-	details.notes summary { cursor: pointer; font-weight: 600; color: #555; }
+	.switch { display: flex; margin-right: auto; border: 1px solid var(--accent); border-radius: 6px; overflow: hidden; }
+	.switch button { font: inherit; border: 0; background: var(--card); color: var(--accent-text); cursor: pointer; padding: 0.5rem 0.8rem; }
+	.switch button + button { border-left: 1px solid var(--accent); }
+	.switch button.on { background: var(--accent); color: var(--on-accent); }
+	details.advanced { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 1rem; }
+	details.advanced summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+	details.advanced .now { margin-left: 0.6rem; font-weight: 400; color: var(--accent-text); }
+	details.advanced .selects { margin-top: 0.4rem; }
+	details.notes { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 1rem; }
+	details.notes summary { cursor: pointer; font-weight: 600; color: var(--muted); }
 	details.notes .copy { margin-top: 0.5rem; }
-	details.notes pre { font-size: 0.8rem; color: #555; }
+	details.notes pre { font-size: 0.8rem; color: var(--muted); }
 	@media (max-width: 640px) {
 		.passage { justify-content: center; }
 		.ref { width: 100%; justify-content: center; }
@@ -523,11 +561,13 @@
 		.parts { flex-wrap: nowrap; }
 		.parts button { flex: 1 1 0; min-width: 0; }
 	}
-	article { background: #fff; border: 1px solid #e3e3df; border-radius: 8px; padding: 0.75rem 1rem; }
+	article { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 1rem; }
+	article header h2 { white-space: nowrap; }
 	article header { display: flex; align-items: center; gap: 0.75rem; padding: 0; margin: 0; max-width: none; }
 	article h2 { font-size: 1rem; margin: 0; flex: 1; }
-	article header span { font-size: 0.85rem; color: #666; }
-	article header span.over { color: #a12; }
+	article header span { font-size: 0.85rem; color: var(--muted); }
+	@media (max-width: 640px) { article header span { font-size: 0.75rem; margin-left: auto; text-align: right; } }
+	article header span.over { color: var(--error); }
 	pre { white-space: pre-wrap; font: inherit; margin: 0.5rem 0 0; }
-	footer { margin: 2rem auto; font-size: 0.85rem; color: #666; }
+	footer { margin: 2rem auto; font-size: 0.85rem; color: var(--muted); }
 </style>

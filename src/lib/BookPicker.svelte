@@ -105,22 +105,22 @@
 <style>
 	/* a dropdown, not a modal: the transparent layer only catches the click outside */
 	.scrim { position: fixed; inset: 0; z-index: 40; }
-	.panel { position: fixed; max-height: min(70vh, 520px); display: flex; flex-direction: column; overflow: hidden; background: #fff; border-radius: 10px; border: 1px solid #e3e3df; box-shadow: 0 12px 32px rgb(0 0 0 / 0.22); outline: none; }
-	.tabs { display: flex; flex-shrink: 0; background: #6b4f1d; }
+	.panel { position: fixed; max-height: min(70vh, 520px); display: flex; flex-direction: column; overflow: hidden; background: var(--card); border-radius: 10px; border: 1px solid var(--line); box-shadow: 0 12px 32px rgb(0 0 0 / 0.22); outline: none; }
+	.tabs { display: flex; flex-shrink: 0; background: var(--head); }
 	.tabs button { flex: 1; min-width: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: rgb(255 255 255 / 0.65); font: inherit; font-size: 0.85rem; font-weight: 600; padding: 0.65rem 0.5rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.tabs button.active { color: #fff; border-bottom-color: #fff; }
 	.body { overflow-y: auto; padding: 0.5rem 0.6rem 0.75rem; }
 	section { margin-top: 0.6rem; }
 	section:first-child { margin-top: 0.25rem; }
-	h3 { margin: 0 0 0.3rem; padding: 0 0.15rem; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #8b8170; }
+	h3 { margin: 0 0 0.3rem; padding: 0 0.15rem; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 	.grid { display: grid; grid-template-columns: repeat(auto-fill, 2.6rem); gap: 0.3rem; }
 	.grid.numbers { grid-template-columns: repeat(auto-fill, 1.9rem); padding-top: 0.25rem; }
-	.cell { width: 100%; aspect-ratio: 1 / 1; border: 0; border-radius: 4px; background: #f3efe5; color: #3d2f12; font: inherit; font-size: 0.72rem; font-weight: 600; cursor: pointer; display: grid; place-items: center; overflow: hidden; padding: 0; transition: background 100ms ease; }
+	.cell { width: 100%; aspect-ratio: 1 / 1; border: 0; border-radius: 4px; background: var(--soft); color: var(--soft-text); font: inherit; font-size: 0.72rem; font-weight: 600; cursor: pointer; display: grid; place-items: center; overflow: hidden; padding: 0; transition: background 100ms ease; }
 	.numbers .cell { font-size: 0.68rem; }
-	.cell:hover { background: #e6dcc4; }
+	.cell:hover { background: var(--soft-hover); }
 	.cell.current { box-shadow: inset 0 0 0 2px #c9a227; }
-	.cell.active { background: #8a6d3b; color: #fff; }
-	.empty { margin: 0; padding: 2rem 0; text-align: center; color: #888; font-size: 0.9rem; }
+	.cell.active { background: var(--accent); color: var(--on-accent); }
+	.empty { margin: 0; padding: 2rem 0; text-align: center; color: var(--muted); font-size: 0.9rem; }
 	/* on a phone: a sheet from the bottom, with cells big enough for a thumb */
 	@media (max-width: 640px) {
 		.panel { top: auto !important; left: 0 !important; right: 0; bottom: 0; transform: none !important; width: 100% !important;

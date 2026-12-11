@@ -22,15 +22,15 @@
 		font: inherit;
 		font-size: 0.85rem;
 		padding: 0.25rem 0.8rem;
-		border: 1px solid #8a6d3b;
+		border: 1px solid var(--accent);
 		border-radius: 6px;
-		background: #fff;
-		color: #6b4f1d;
+		background: var(--card);
+		color: var(--accent-text);
 		cursor: pointer;
 		white-space: nowrap;
 	}
-	button:hover { background: #f6efe2; }
-	button.primary { background: #8a6d3b; color: #fff; }
-	button.primary:hover { background: #75592c; }
-	button.done { background: #2f7a3e; border-color: #2f7a3e; color: #fff; }
+	button:hover { background: var(--soft); }
+	button.primary { background: var(--accent); color: var(--on-accent); }
+	button.primary:hover { background: var(--accent-hover); }
+	button.done { background: #2f7a3e; border-color: #2f7a3e; color: var(--on-accent); }
 </style>
