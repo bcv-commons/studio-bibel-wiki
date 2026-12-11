@@ -55,16 +55,16 @@
 		part = keep;
 	}
 
-	// the genre chips: scroll the row (one row to swipe, on a phone) so the chosen one is in sight
-	let chipRow = $state(null);
-	$effect(() => {
-		genre;
-		const on = chipRow?.querySelector('.on');
-		if (on && chipRow.scrollWidth > chipRow.clientWidth) {
-			const l = on.offsetLeft - chipRow.offsetLeft, r = l + on.offsetWidth;
-			if (l < chipRow.scrollLeft || r > chipRow.scrollLeft + chipRow.clientWidth) chipRow.scrollLeft = l - 16;
+	// the genre dropdown: "Type your own …" opens a text box for it
+	const OWN = '\u0000own';
+	let typing = $state(false);
+	function pickGenre(value) {
+		if (value === OWN) typing = true;
+		else {
+			typing = false;
+			setGenre(value);
 		}
-	});
+	}
 
 	function setGenre(text) {
 		own = saveGenre(text, iso);
@@ -350,24 +350,45 @@
 			<article class="sound">
 				<header><h2>Sound</h2><Copy text={styled.style} label="Copy Style" /></header>
 				{#if result.styleParts && !result.styleParts.fixed}
-					<div class="chips" role="radiogroup" aria-label="Genre" bind:this={chipRow}>
-						<button role="radio" aria-checked={!genre} class:on={!genre} title={result.styleParts.genre} onclick={() => setGenre('')}>The book's</button>
-						{#each [...(LOCAL[iso] || []), ...GENRES] as [label, text] (label)}
-							<button role="radio" aria-checked={genre === text} class:on={genre === text} title={text} onclick={() => setGenre(text)}>{label}</button>
-						{/each}
-						{#each own as text (text)}
-							<button role="radio" aria-checked={genre === text} class:on={genre === text} class="mine" title={text} onclick={() => setGenre(text)}>{text}</button>
-						{/each}
+					<div class="selects">
+						<label><span>Genre</span>
+							<select value={typing ? OWN : genre} onchange={(e) => pickGenre(e.currentTarget.value)}>
+								<option value="">The book's: {result.styleParts.genre}</option>
+								{#if LOCAL[iso]}
+									<optgroup label={current?.name || iso}>
+										{#each LOCAL[iso] as [label, text] (label)}<option value={text}>{label}</option>{/each}
+									</optgroup>
+								{/if}
+								<optgroup label="Genres">
+									{#each GENRES as [label, text] (label)}<option value={text}>{label}</option>{/each}
+								</optgroup>
+								{#if own.length}
+									<optgroup label="Your own">
+										{#each own as text (text)}<option value={text}>{text}</option>{/each}
+									</optgroup>
+								{/if}
+								<option value={OWN}>Type your own …</option>
+							</select>
+						</label>
+						<label><span>Narrator</span>
+							<select value={lead} onchange={(e) => setLead(e.currentTarget.value)}>
+								{#each VOICES as [label, value] (label)}<option value={value}>{label}</option>{/each}
+							</select>
+						</label>
 					</div>
-					<input class="owngenre" value={genre} placeholder="Or your own: genre, tempo, instruments"
-						onchange={(e) => setGenre(e.currentTarget.value)} aria-label="Your own genre" />
+					{#if typing}
+						<input class="owngenre" value={genre} placeholder="Your own: genre, tempo, instruments" aria-label="Your own genre"
+							onchange={(e) => { setGenre(e.currentTarget.value); typing = false; }} />
+					{/if}
+				{:else}
+					<div class="selects">
+						<label><span>Narrator</span>
+							<select value={lead} onchange={(e) => setLead(e.currentTarget.value)}>
+								{#each VOICES as [label, value] (label)}<option value={value}>{label}</option>{/each}
+							</select>
+						</label>
+					</div>
 				{/if}
-				<div class="voices" role="radiogroup" aria-label="The narrator's voice">
-					<span>Narrator</span>
-					{#each VOICES as [label, value] (label)}
-						<button role="radio" aria-checked={lead === value} class:on={lead === value} onclick={() => setLead(value)}>{label}</button>
-					{/each}
-				</div>
 				<pre class="style">{styled.style}</pre>
 				{#if result.styleParts && !result.styleParts.fixed}
 					<p class="hint">Your genre replaces the book's; {result.styleParts.language ? `“${result.styleParts.language}” and ` : ''}the
@@ -441,17 +462,13 @@
 	.imported .small { font-size: 0.85rem; color: #555; }
 	.status { color: #555; }
 	.error { color: #a12; }
-	.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
-	.chips button, .voices button { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.75rem; border: 1px solid #d8d3c6; border-radius: 999px;
-		background: #f6f3ea; color: #3d2f12; cursor: pointer; white-space: nowrap; }
-	.chips button:hover, .voices button:hover { border-color: #8a6d3b; }
-	.chips button.on, .voices button.on { background: #8a6d3b; border-color: #8a6d3b; color: #fff; }
-	.chips button.mine { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; font-style: italic; }
+	.selects { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0.5rem 0.75rem; margin-top: 0.6rem; }
+	.selects label { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; font-size: 0.8rem; color: #666; }
+	.selects select { font: inherit; font-size: 0.95rem; padding: 0.4rem 0.5rem; border: 1px solid #d8d3c6; border-radius: 6px; background: #fff;
+		color: #1d1d1f; min-width: 0; width: 100%; text-overflow: ellipsis; }
 	.owngenre { box-sizing: border-box; width: 100%; margin-top: 0.5rem; font: inherit; font-size: 0.9rem; padding: 0.4rem 0.6rem;
 		border: 1px solid #d8d3c6; border-radius: 6px; }
 	.owngenre:focus { outline: 2px solid #8a6d3b; border-color: #8a6d3b; }
-	.voices { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; font-size: 0.85rem; color: #555; }
-	.voices span { margin-right: 0.2rem; }
 	pre.style { margin-top: 0.75rem; padding: 0.55rem 0.75rem; border-radius: 6px; background: #f6f3ea; font-size: 0.95rem; }
 	.hint { margin: 0.4rem 0 0; color: #888; font-size: 0.8rem; }
 	.update { position: sticky; top: 0; z-index: 10; margin: 0; padding: 0.5rem 1rem; background: #fff6e0; border-bottom: 1px solid #ecd9a6; font-size: 0.95rem; }
@@ -502,11 +519,9 @@
 		.actions :global(button) { flex: 1; }
 		.switch { flex: 0 0 auto; }
 		.switch button { flex: 0 0 auto; }
+		.selects { grid-template-columns: minmax(0, 1fr); }
 		.parts { flex-wrap: nowrap; }
 		.parts button { flex: 1 1 0; min-width: 0; }
-		/* the genres in one row to swipe, a little past the card's edge */
-		.chips { flex-wrap: nowrap; overflow-x: auto; margin-left: -1rem; margin-right: -1rem; padding: 0 1rem 0.2rem; scrollbar-width: none; }
-		.chips::-webkit-scrollbar { display: none; }
 	}
 	article { background: #fff; border: 1px solid #e3e3df; border-radius: 8px; padding: 0.75rem 1rem; }
 	article header { display: flex; align-items: center; gap: 0.75rem; padding: 0; margin: 0; max-width: none; }
